@@ -57,7 +57,7 @@ INCLUDES	:=	include $(SOURCES) ..
 # options for code generation
 #---------------------------------------------------------------------------------
 
-CFLAGS		= -g -O2 -Wall -Wno-format-truncation -Wno-scalar-storage-order -fno-strict-aliasing -D_GNU_SOURCE $(MACHDEP) $(INCLUDE) $(shell $(PREFIX)pkg-config --cflags libdeflate iconv mad libsmb2 uchardet libxxhash zlib) -DLFS_MULTIVERSION -include defines.h
+CFLAGS		= -g -O2 -Wall -Wno-format-truncation -Wno-scalar-storage-order -Wno-deprecated-declarations -fno-strict-aliasing -D_GNU_SOURCE $(MACHDEP) $(INCLUDE) $(shell $(PREFIX)pkg-config --cflags libdeflate iconv mad libsmb2 uchardet libxxhash zlib) -DLFS_MULTIVERSION -include defines.h
 CXXFLAGS	= $(CFLAGS) -fno-exceptions -fno-rtti
 
 ASFLAGS		= $(MACHDEP) -mregnames -D_LANGUAGE_ASSEMBLY $(INCLUDE)
