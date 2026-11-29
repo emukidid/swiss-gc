@@ -60,7 +60,7 @@ compile-patches:
 	@cd $(PATCHES) && $(MAKE)
 
 compile: # compile
-	@$(PACMAN) -Q devkitppc-licenses gamecube-tools-git libogc2-git libogc2-libdvm-git libogc2-libsmb2 libogc2-pkg-config ppc-libdeflate ppc-libiconv-lite ppc-libmad ppc-libpsoarchive ppc-libuchardet-lite ppc-libxxhash ppc-zlib-ng-compat
+	@$(PACMAN) -Q devkitppc-licenses devkitppc-newlib-git gamecube-tools-git libogc2-git libogc2-libdvm-git libogc2-libsmb2 libogc2-pkg-config ppc-libdeflate ppc-libiconv-lite ppc-libmad ppc-libpsoarchive ppc-libuchardet-lite ppc-libxxhash ppc-zlib-ng-compat
 	@cd $(SOURCES)/swiss && $(MAKE)
 
 compile-packer:

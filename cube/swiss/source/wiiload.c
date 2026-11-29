@@ -100,7 +100,7 @@ static int usb_read(int chn, void *buf, size_t size)
 static void *wiiload_read(int sd, size_t insize, size_t outsize, wiiload_read_function_t read, uiDrawObj_t *progress)
 {
 	Byte inbuf[4096];
-	z_stream zstream = {0};
+	z_stream zstream = {};
 	int ret, pos = 0;
 
 	void *outbuf = malloc(outsize);
@@ -246,7 +246,7 @@ static void *usb_thread_func(void *arg)
 	return NULL;
 }
 
-__attribute((constructor))
+[[gnu::constructor]]
 static void init_wiiload(void)
 {
 	main_thread = LWP_GetSelf();

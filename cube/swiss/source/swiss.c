@@ -1341,7 +1341,7 @@ void load_app(ExecutableFile *fileToPatch)
 		ELFtoARAM(buffer, argz, argz_len);
 	}
 	SYS_ResetSystem(SYS_HOTRESET, 0, FALSE);
-	__builtin_unreachable();
+	unreachable();
 
 fail:
 	DrawDispose(progBox);
@@ -2174,7 +2174,7 @@ void load_game() {
 		
 		DrawShutdown();
 		SYS_ResetSystem(SYS_HOTRESET, 0, FALSE);
-		__builtin_unreachable();
+		unreachable();
 	}
 	
 	// setup the video mode before we kill libOGC kernel
@@ -2989,7 +2989,7 @@ void menu_loop()
 						}
 						DrawShutdown();
 						SYS_ResetSystem(SYS_HOTRESET, 0, !swissSettings.hasFlippyDrive);
-						__builtin_unreachable();
+						unreachable();
 						break;
 				}
 			}

@@ -1,5 +1,5 @@
 /* 
- * Copyright (c) 2024, Extrems <extrems@extremscorner.org>
+ * Copyright (c) 2024-2026, Extrems <extrems@extremscorner.org>
  * 
  * This file is part of Swiss.
  * 
@@ -26,7 +26,7 @@
 
 static lwpq_t queue = LWP_TQUEUE_NULL;
 
-__attribute((constructor))
+[[gnu::constructor]]
 static void initQueue(void)
 {
 	LWP_InitQueue(&queue);

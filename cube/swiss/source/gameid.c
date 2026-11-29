@@ -52,7 +52,7 @@ static sys_resetinfo resetinfo = {
 	{NULL, NULL}, onreset, ~0
 };
 
-__attribute((constructor))
+[[gnu::constructor]]
 static void gameID_init(void)
 {
 	s32 chan = SI_CHAN0;
@@ -65,7 +65,7 @@ static void gameID_init(void)
 	SYS_RegisterResetFunc(&resetinfo);
 }
 
-__attribute((destructor))
+[[gnu::destructor]]
 static void gameID_deinit(void)
 {
 	SYS_UnregisterResetFunc(&resetinfo);

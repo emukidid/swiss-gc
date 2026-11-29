@@ -1,3 +1,4 @@
+#include <stdbit.h>
 #include <string.h>
 #include <unistd.h>
 #include <malloc.h>
@@ -41,7 +42,7 @@ static void *net_thread_func(void *arg)
 
 	net_initialized = 1;
 	inet_ntoa_r(bba_localip, swissSettings.bbaLocalIp, sizeof(swissSettings.bbaLocalIp));
-	swissSettings.bbaNetmask = __builtin_stdc_leading_ones(bba_netmask.s_addr);
+	swissSettings.bbaNetmask = stdc_leading_ones(bba_netmask.s_addr);
 	inet_ntoa_r(bba_gateway, swissSettings.bbaGateway, sizeof(swissSettings.bbaGateway));
 
 	char ifname[4];
@@ -195,7 +196,7 @@ const char *bba_address_str(void)
 		return string;
 	}
 
-	sprintf(string, "%u.%u.%u.%u/%u", ip4_addr1(&bba_localip), ip4_addr2(&bba_localip), ip4_addr3(&bba_localip), ip4_addr4(&bba_localip), __builtin_stdc_leading_ones(bba_netmask.s_addr));
+	sprintf(string, "%u.%u.%u.%u/%u", ip4_addr1(&bba_localip), ip4_addr2(&bba_localip), ip4_addr3(&bba_localip), ip4_addr4(&bba_localip), stdc_leading_ones(bba_netmask.s_addr));
 	return string;
 }
 
