@@ -136,7 +136,7 @@ uiDrawObj_t * info_draw_page(int page_num) {
 				strcpy(topStr, "NPDP-GBOX (GCT-0200)");
 			}
 			else {
-				strcpy(topStr, "ArtX Orca");
+				sprintf(topStr, "ArtX Orca (0b%08B)", SYS_GetBoardConfig());
 			}
 		}
 		else if(!strncmp(IPLInfo, "(C) ", 4)) {

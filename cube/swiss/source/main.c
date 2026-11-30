@@ -165,7 +165,7 @@ void __SYS_PreInit(void)
 			break;
 	}
 
-	if (((vu32 *)0xCC006000)[9] == 0xFF)
+	if (SYS_GetBoardConfig() == 0b00000000)
 		*(u32 *)0x8000002C = SYS_CONSOLE_RETAIL_HW1;
 	else
 		*(u32 *)0x8000002C = SYS_CONSOLE_DEVELOPMENT_HW1;
