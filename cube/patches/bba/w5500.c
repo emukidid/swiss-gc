@@ -35,6 +35,15 @@
 #define exi_interrupt ((*VAR_EXI2_CPR & 0xC0) >> 6)
 #define exi_regs      (*(volatile uint32_t **)VAR_EXI2_REGS)
 
+/*
+ * Bounds for the 2-byte length that precedes each MACRAW frame in the RX
+ * buffer (it counts itself): an Ethernet header at the least, a VLAN-tagged
+ * 1518-byte frame at the most. The upper bound also keeps the read inside
+ * the 2 KiB page buffer.
+ */
+#define W5500_RX_MIN_LEN (2 + 14)
+#define W5500_RX_MAX_LEN (2 + 1518)
+
 static struct {
 	bool sendok;
 	bool interrupt;
@@ -163,6 +172,17 @@ static uint16_t w5500_read_reg16(W5500Reg16 addr)
 	return data;
 }
 
+/* For registers the chip updates on its own: read until two reads agree. */
+static uint16_t w5500_read_reg16_stable(W5500Reg16 addr)
+{
+	uint16_t data, prev = w5500_read_reg16(addr);
+
+	while ((data = w5500_read_reg16(addr)) != prev)
+		prev = data;
+
+	return data;
+}
+
 static void w5500_write_reg16(W5500Reg16 addr, uint16_t data)
 {
 	uint32_t cmd = W5500_RWB | W5500_OM(2) | addr;
@@ -189,18 +209,35 @@ static void w5500_interrupt(void)
 		w5500_write_reg8(W5500_S0_IR, W5500_Sn_IR_RECV);
 
 		uint16_t rd = w5500.rd;
-		uint16_t rs = w5500_read_reg16(W5500_RXBUF_S(0, rd));
-		w5500.rd = rd + rs;
+		uint16_t rsr = w5500_read_reg16_stable(W5500_S0_RX_RSR);
+		uint16_t rs = rsr >= sizeof(rs) ? w5500_read_reg16(W5500_RXBUF_S(0, rd)) : 0;
 
-		rd += sizeof(rs);
-		rs -= sizeof(rs);
+		if (rsr < sizeof(rs) || (rs >= W5500_RX_MIN_LEN && rs <= W5500_RX_MAX_LEN && rs > rsr)) {
+			/* Nothing waiting, or the frame is not all there yet. */
+		} else if (rs < W5500_RX_MIN_LEN || rs > W5500_RX_MAX_LEN) {
+			/*
+			 * Not a frame length, so w5500.rd no longer points at a frame
+			 * boundary (a corrupted SPI read, or the chip reset under us).
+			 * Reading rs bytes would overrun the page buffer and corrupt
+			 * memory above it. Drop what is buffered instead and restart
+			 * at the write pointer.
+			 */
+			w5500.rd = w5500_read_reg16_stable(W5500_S0_RX_WR);
+			w5500_write_reg16(W5500_S0_RX_RD, w5500.rd);
+			w5500_write_reg8(W5500_S0_CR, W5500_Sn_CR_RECV);
+		} else {
+			w5500.rd = rd + rs;
 
-		DCInvalidateRange(__builtin_assume_aligned(w5500.page, 32), rs);
-		w5500_read_cmd(W5500_RXBUF_S(0, rd), w5500.page, rs);
-		eth_mac_receive(w5500.page, rs);
+			rd += sizeof(rs);
+			rs -= sizeof(rs);
 
-		w5500_write_reg16(W5500_S0_RX_RD, w5500.rd);
-		w5500_write_reg8(W5500_S0_CR, W5500_Sn_CR_RECV);
+			DCInvalidateRange(__builtin_assume_aligned(w5500.page, 32), rs);
+			w5500_read_cmd(W5500_RXBUF_S(0, rd), w5500.page, rs);
+			eth_mac_receive(w5500.page, rs);
+
+			w5500_write_reg16(W5500_S0_RX_RD, w5500.rd);
+			w5500_write_reg8(W5500_S0_CR, W5500_Sn_CR_RECV);
+		}
 	}
 
 	w5500_write_reg8(W5500_SIMR, W5500_SIMR_S(0));
