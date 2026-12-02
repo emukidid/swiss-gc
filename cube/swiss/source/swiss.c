@@ -1060,6 +1060,23 @@ ExecutableFile* select_alt_dol(ExecutableFile *filesToPatch, int num_files) {
 	
 }
 
+// A FlipperMCE reloads its memory card image when the deinit before booting
+// ends exclusive mode, and is off the bus meanwhile. Wait for it, so games that
+// look for their memory card at boot find it.
+static void wait_mmce_card_reload(int channel)
+{
+	volatile unsigned long* exi = (volatile unsigned long*)0xCC006800;
+	u64 start = gettime();
+
+	while(exi[channel * 5] & 0x1000) {
+		if(diff_msec(start, gettime()) > 3000) return;
+	}
+	while(!(exi[channel * 5] & 0x1000)) {
+		if(diff_msec(start, gettime()) > 12000) break;
+	}
+	print_debug("MMCE card reloaded after %u ms\n", diff_msec(start, gettime()));
+}
+
 void load_app(ExecutableFile *fileToPatch)
 {
 	uiDrawObj_t* progBox = NULL;
@@ -1311,6 +1328,11 @@ void load_app(ExecutableFile *fileToPatch)
 	DrawDispose(progBox);
 	DrawShutdown();
 	
+	if(devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) {
+		s32 exi_channel;
+		if(getExiDeviceByLocation(devices[DEVICE_CUR]->location, &exi_channel, NULL))
+			wait_mmce_card_reload(exi_channel);
+	}
 	print_debug("libogc shutdown and boot game!\n");
 	if(devices[DEVICE_CUR] == &__device_sd_a || devices[DEVICE_CUR] == &__device_sd_b || devices[DEVICE_CUR] == &__device_sd_c) {
 		s32 exi_channel;
