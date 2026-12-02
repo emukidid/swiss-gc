@@ -504,6 +504,10 @@ int install_code(int final)
 				patch     = mmce_bin;
 				patchSize = mmce_bin_size;
 				break;
+			case EMU_READ | EMU_AUDIO_STREAMING:
+				patch     = mmce_dtk_bin;
+				patchSize = mmce_dtk_bin_size;
+				break;
 			case EMU_READ | EMU_MEMCARD:
 				patch     = mmce_card_bin;
 				patchSize = mmce_card_bin_size;
@@ -5591,7 +5595,10 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 		u32 *SetInterruptMask = Calc_ProperAddress(data, dataType, i * sizeof(u32));
 		
 		if (SetInterruptMask) {
-			if (devices[DEVICE_CUR]->emulated() & (EMU_MEMCARD | EMU_ETHERNET | EMU_BUS_ARBITER)) {
+			// MMCE: the patch owns the device's EXI interrupt, keep the game from masking it
+			if ((devices[DEVICE_CUR]->emulated() & (EMU_MEMCARD | EMU_ETHERNET | EMU_BUS_ARBITER)) ||
+				((devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b ||
+				  devices[DEVICE_CUR] == &__device_mcp_c) && devices[DEVICE_CUR]->emulated())) {
 				switch (j) {
 					case 0:
 					case 1:
