@@ -913,11 +913,11 @@ mmce.bin:
 	@$(CC) -Os $(OPTS) -c base/interrupt.c -DIRQ_MASK=0b00000000011011001000000001000000
 	@$(CC) -Os $(OPTS) -c base/ipl.c
 	@$(CC) -Os $(OPTS) -c base/blockdevice.c -DASYNC_READ
-	@$(CC) -Os $(OPTS) -c mmce/mmce_block.c -DWRITE=0
+	@$(CC) -Os $(OPTS) -c mmce/mmce.c -DWRITE=0
 	@$(CC) -Os $(OPTS) -c usbgecko/uart.c
 	@$(CC) -Os $(OPTS) -c base/dolphin/os.c
 	@$(CC) -Os $(OPTS) -c base/memcpy.S
-	@$(CC) -Os $(OPTS) -o mmce.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_dvd.o frag.o interrupt.o ipl.o blockdevice.o mmce_block.o uart.o os.o memcpy.o
+	@$(CC) -Os $(OPTS) -o mmce.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_dvd.o frag.o interrupt.o ipl.o blockdevice.o mmce.o uart.o os.o memcpy.o
 	@mkdir -p $(DISASM)
 	@$(OBJDUMP) -D mmce.elf > $(DISASM)/mmce.txt
 	@$(OBJCOPY) -O binary --set-section-flags .bss.*=alloc,load,contents mmce.elf mmce.bin
@@ -933,11 +933,11 @@ mmce.card.bin:
 	@$(CC) -Os $(OPTS) -c base/interrupt.c -DIRQ_MASK=0b00000000011011001000000001000000
 	@$(CC) -Os $(OPTS) -c base/ipl.c
 	@$(CC) -Os $(OPTS) -c base/blockdevice.c -DASYNC_READ
-	@$(CC) -Os $(OPTS) -c mmce/mmce_block.c -DQUEUE_SIZE=4
+	@$(CC) -Os $(OPTS) -c mmce/mmce.c -DQUEUE_SIZE=4
 	@$(CC) -Os $(OPTS) -c usbgecko/uart.c
 	@$(CC) -Os $(OPTS) -c base/dolphin/os.c
 	@$(CC) -Os $(OPTS) -c base/memcpy.S
-	@$(CC) -Os $(OPTS) -o mmce.card.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_card.o frag.o interrupt.o ipl.o blockdevice.o uart.o os.o memcpy.o mmce_block.o
+	@$(CC) -Os $(OPTS) -o mmce.card.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_card.o frag.o interrupt.o ipl.o blockdevice.o uart.o os.o memcpy.o mmce.o
 	@mkdir -p $(DISASM)
 	@$(OBJDUMP) -D mmce.card.elf > $(DISASM)/mmce.card.txt
 	@$(OBJCOPY) -O binary --set-section-flags .bss.*=alloc,load,contents mmce.card.elf mmce.card.bin
@@ -954,11 +954,11 @@ mmce.dtk.bin:
 	@$(CC) -Os $(OPTS) -c base/interrupt.c -DIRQ_MASK=0b00000000011011001000000001000000
 	@$(CC) -Os $(OPTS) -c base/ipl.c
 	@$(CC) -Os $(OPTS) -c base/blockdevice.c -DASYNC_READ -DDTK
-	@$(CC) -Os $(OPTS) -c mmce/mmce_block.c -DQUEUE_SIZE=3 -DWRITE=0
+	@$(CC) -Os $(OPTS) -c mmce/mmce.c -DQUEUE_SIZE=3 -DWRITE=0
 	@$(CC) -Os $(OPTS) -c usbgecko/uart.c
 	@$(CC) -Os $(OPTS) -c base/dolphin/os.c
 	@$(CC) -Os $(OPTS) -c base/memcpy.S
-	@$(CC) -Os $(OPTS) -o mmce.dtk.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o audio.o fifo.o frag.o interrupt.o ipl.o blockdevice.o uart.o os.o memcpy.o mmce_block.o
+	@$(CC) -Os $(OPTS) -o mmce.dtk.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o audio.o fifo.o frag.o interrupt.o ipl.o blockdevice.o uart.o os.o memcpy.o mmce.o
 	@mkdir -p $(DISASM)
 	@$(OBJDUMP) -D mmce.dtk.elf > $(DISASM)/mmce.dtk.txt
 	@$(OBJCOPY) -O binary --set-section-flags .bss.*=alloc,load,contents mmce.dtk.elf mmce.dtk.bin
@@ -974,7 +974,7 @@ mmce.eth.bin:
 	@$(CC) -Os $(OPTS) -c base/interrupt.c -DIRQ_MASK=0b00000000011011011000000001000000
 	@$(CC) -Os $(OPTS) -c base/ipl.c
 	@$(CC) -Os $(OPTS) -c base/blockdevice.c -DASYNC_READ
-	@$(CC) -Os $(OPTS) -c mmce/mmce_block.c -DWRITE=0
+	@$(CC) -Os $(OPTS) -c mmce/mmce.c -DWRITE=0
 	@$(CC) -Os $(OPTS) -c bba/enc28j60.c
 	@$(CC) -Os $(OPTS) -c bba/w5500.c
 	@$(CC) -Os $(OPTS) -c bba/w6100.c
@@ -982,10 +982,10 @@ mmce.eth.bin:
 	@$(CC) -Os $(OPTS) -c usbgecko/uart.c
 	@$(CC) -Os $(OPTS) -c base/dolphin/os.c
 	@$(CC) -Os $(OPTS) -c base/memcpy.S
-	@$(CC) -Os $(OPTS) -o mmce-enc28j60.eth.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_eth.o frag.o interrupt.o ipl.o blockdevice.o enc28j60.o uart.o os.o memcpy.o mmce_block.o
-	@$(CC) -Os $(OPTS) -o mmce-w5500.eth.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_eth.o frag.o interrupt.o ipl.o blockdevice.o w5500.o uart.o os.o memcpy.o mmce_block.o
-	@$(CC) -Os $(OPTS) -o mmce-w6100.eth.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_eth.o frag.o interrupt.o ipl.o blockdevice.o w6100.o uart.o os.o memcpy.o mmce_block.o
-	@$(CC) -Os $(OPTS) -o mmce-w6300.eth.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_eth.o frag.o interrupt.o ipl.o blockdevice.o w6300.o uart.o os.o memcpy.o mmce_block.o
+	@$(CC) -Os $(OPTS) -o mmce-enc28j60.eth.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_eth.o frag.o interrupt.o ipl.o blockdevice.o enc28j60.o uart.o os.o memcpy.o mmce.o
+	@$(CC) -Os $(OPTS) -o mmce-w5500.eth.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_eth.o frag.o interrupt.o ipl.o blockdevice.o w5500.o uart.o os.o memcpy.o mmce.o
+	@$(CC) -Os $(OPTS) -o mmce-w6100.eth.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_eth.o frag.o interrupt.o ipl.o blockdevice.o w6100.o uart.o os.o memcpy.o mmce.o
+	@$(CC) -Os $(OPTS) -o mmce-w6300.eth.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_eth.o frag.o interrupt.o ipl.o blockdevice.o w6300.o uart.o os.o memcpy.o mmce.o
 	@mkdir -p $(DISASM)
 	@$(OBJDUMP) -D mmce-enc28j60.eth.elf > $(DISASM)/mmce-enc28j60.eth.txt
 	@$(OBJDUMP) -D mmce-w5500.eth.elf > $(DISASM)/mmce-w5500.eth.txt
