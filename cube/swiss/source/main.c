@@ -172,6 +172,12 @@ void __SYS_PreInit(void)
 
 	*(u32 *)0x8000002C += SYS_GetFlipperRevision();
 
+	if (mfspr(ECID0) == 0x0D96E200 &&
+		mfspr(ECID1) == 0x1840C00D &&
+		mfspr(ECID2) == 0x82BB08E8 &&
+		mfspr(ECID3) == 0x00000000) // Truncated ECID from shuffle2's GameCube
+		*(u32 *)0x8000002C = SYS_CONSOLE_EMULATOR;
+
 	*(u32 *)0x800000F8 = SYS_GetBusFrequency();
 	*(u32 *)0x800000FC = SYS_GetCoreFrequency();
 

@@ -176,10 +176,8 @@ int install_code(int final)
 			if (swissSettings.sramBoot == SYS_BOOT_PRODUCTION) {
 				switch (SYS_GetConsoleType() & SYS_CONSOLE_MASK) {
 					case SYS_CONSOLE_DEVELOPMENT:
-						*(u32 *)0x8000002C += SYS_CONSOLE_RETAIL_HW1 - SYS_CONSOLE_DEVELOPMENT_HW1;
-						break;
 					case SYS_CONSOLE_TDEV:
-						*(u32 *)0x8000002C += SYS_CONSOLE_RETAIL_HW1 - SYS_CONSOLE_TDEV_HW1;
+						*(u32 *)0x8000002C = SYS_CONSOLE_RETAIL_HW1 + SYS_GetFlipperRevision();
 						break;
 				}
 			}

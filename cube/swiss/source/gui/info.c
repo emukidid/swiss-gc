@@ -129,7 +129,10 @@ uiDrawObj_t * info_draw_page(int page_num) {
 		// Model
 		DrawAddChild(container, DrawStyledLabel(640/2, 90, (char*)"MODEL", 0.65f, ALIGN_CENTER, defaultColor));
 		if((SYS_GetConsoleType() & SYS_CONSOLE_MASK) == SYS_CONSOLE_DEVELOPMENT) {
-			if(*DVDDeviceCode == 0x8201) {
+			if(SYS_GetConsoleType() == SYS_CONSOLE_EMULATOR) {
+				strcpy(topStr, "Dolphin Emulator");
+			}
+			else if(*DVDDeviceCode == 0x8201) {
 				strcpy(topStr, "NPDP-GDEV (GCT-0100)");
 			}
 			else if(*DVDDeviceCode == 0x8200) {
