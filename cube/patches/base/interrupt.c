@@ -26,7 +26,6 @@
 #ifndef IRQ_MASK
 #define IRQ_MASK (OS_INTERRUPTMASK_MEM | OS_INTERRUPTMASK_DSP | OS_INTERRUPTMASK_AI  | OS_INTERRUPTMASK_EXI | OS_INTERRUPTMASK_PI)
 #endif
-#define PI_EXI_INTERRUPT 0x00000010U
 #define IRQ_MIN (__builtin_clz(IRQ_MASK))
 #define IRQ_MAX (32 - __builtin_ctz(IRQ_MASK))
 
@@ -83,11 +82,6 @@ static OSInterruptMask set_interrupt_mask(OSInterruptMask mask, OSInterruptMask 
 
 		EXI[EXI_CHANNEL_2][0] = exi2cpr & 0b11011111110101;
 	}
-
-	// EXI interrupts pass through the PI EXI source: keep it unmasked for the patch
-	if (current & OS_INTERRUPTMASK_EXI)
-		PI[1] |= PI_EXI_INTERRUPT;
-
 	if (mask & OS_INTERRUPTMASK_PI) {
 		uint32_t piintmsk = PI[1];
 
@@ -158,10 +152,6 @@ uint32_t pi_get_interrupt_mask(void)
 {
 	uint32_t mask = (OS_INTERRUPTMASK_PI_DI | OS_INTERRUPTMASK_PI_ERROR) >> (31 - OS_INTERRUPT_PI_ERROR);
 	uint32_t current = irq.mask;
-
-	// Keep the guest from masking the PI EXI source the patch needs
-	if (current & OS_INTERRUPTMASK_EXI)
-		mask |= PI_EXI_INTERRUPT;
 
 	if (IRQ_MASK & OS_INTERRUPTMASK_PI_CP)
 		rlwimi(mask, current, OS_INTERRUPT_PI_CP - 20, 20, 20);
