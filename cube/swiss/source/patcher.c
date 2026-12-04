@@ -6477,6 +6477,21 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 						break;
 				}
 			}
+			// MMCE: the patch locks as device 2 in slots A and B, let debug builds accept it
+			else if ((devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) &&
+				devices[DEVICE_CUR]->emulated()) {
+				switch (j) {
+					case 0:
+					case 1:
+						data[i + 26] = 0x281D0003;	// cmplwi	r29, 3
+						data[i + 27] = 0x41800018;	// blt		+6
+						break;
+					case 2:
+						data[i + 26] = 0x281C0003;	// cmplwi	r28, 3
+						data[i + 27] = 0x41800018;	// blt		+6
+						break;
+				}
+			}
 			if ((k = SystemCallVectorSig.offsetFoundAt))
 				data[k + 6] = (u32)EXILock;
 			

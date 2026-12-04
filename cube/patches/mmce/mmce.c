@@ -28,6 +28,9 @@
 #define exi_channel			(*(u8*)VAR_EXI_SLOT & 0x3)
 #define exi_device			((*(u8*)VAR_EXI_SLOT & 0xC) >> 2)
 #define exi_regs			(*(vu32**)VAR_EXI_REGS)
+// The game's EXIDetach refuses while device 0 holds the lock, which leaves a card
+// probe that found it locked attached and the memory card looking absent
+#define exi_lock_device		(exi_channel == EXI_CHANNEL_2 ? exi_device : EXI_DEVICE_2)
 #define tc_interrupt		(OS_INTERRUPT_EXI_0_TC + 3 * exi_channel)
 // On Serial Port 2 the device's INT arrives as the PI debug interrupt
 #define ready_interrupt		(exi_channel == EXI_CHANNEL_2 ? OS_INTERRUPT_PI_DEBUG : OS_INTERRUPT_EXI_0_EXI + 3 * exi_channel)
@@ -303,7 +306,7 @@ static void start_request(OSAlarm *alarm, OSContext *context)
 	// EXILock masks the game's device interrupt, so sample it first
 	bool native_card = exi_channel < EXI_CHANNEL_2 && (exi_regs[0] & 0x1);
 	// The EXI unlock queue has one waiter per device. Leave that entry to CARD.
-	if (!mmce_present() || !EXILock(exi_channel, exi_device, NULL))
+	if (!mmce_present() || !EXILock(exi_channel, exi_lock_device, NULL))
 		goto retry;
 	if (native_card && card_busy()) {
 		EXIUnlock(exi_channel);
