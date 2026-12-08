@@ -1,5 +1,5 @@
 /* 
- * Copyright (c) 2024-2025, Extrems <extrems@extremscorner.org>
+ * Copyright (c) 2024-2026, Extrems <extrems@extremscorner.org>
  * 
  * This file is part of Swiss.
  * 
@@ -188,16 +188,20 @@ static void w5500_interrupt(void)
 	if (ir & W5500_Sn_IR_RECV) {
 		w5500_write_reg8(W5500_S0_IR, W5500_Sn_IR_RECV);
 
-		uint16_t rd = w5500.rd;
-		uint16_t rs = w5500_read_reg16(W5500_RXBUF_S(0, rd));
+		uint_fast16_t rd = w5500.rd;
+		uint_fast16_t rs = w5500_read_reg16(W5500_RXBUF_S(0, rd));
 		w5500.rd = rd + rs;
 
-		rd += sizeof(rs);
-		rs -= sizeof(rs);
+		rd += sizeof(uint16_t);
+		rs -= sizeof(uint16_t);
 
-		DCInvalidateRange(__builtin_assume_aligned(w5500.page, 32), rs);
-		w5500_read_cmd(W5500_RXBUF_S(0, rd), w5500.page, rs);
-		eth_mac_receive(w5500.page, rs);
+		if (rs < 60 || rs > 1514) {
+			w5500.rd = w5500_read_reg16(W5500_S0_RX_WR);
+		} else {
+			DCInvalidateRange(__builtin_assume_aligned(w5500.page, 32), rs);
+			w5500_read_cmd(W5500_RXBUF_S(0, rd), w5500.page, rs);
+			eth_mac_receive(w5500.page, rs);
+		}
 
 		w5500_write_reg16(W5500_S0_RX_RD, w5500.rd);
 		w5500_write_reg8(W5500_S0_CR, W5500_Sn_CR_RECV);

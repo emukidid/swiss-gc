@@ -1,5 +1,5 @@
 /* 
- * Copyright (c) 2024-2025, Extrems <extrems@extremscorner.org>
+ * Copyright (c) 2024-2026, Extrems <extrems@extremscorner.org>
  * 
  * This file is part of Swiss.
  * 
@@ -188,16 +188,20 @@ static void w6100_interrupt(void)
 	if (ir & W6X00_Sn_IR_RECV) {
 		w6100_write_reg8(W6X00_S0_IRCLR, W6X00_Sn_IRCLR_RECV);
 
-		uint16_t rd = w6100.rd;
-		uint16_t rs = w6100_read_reg16(W6X00_RXBUF_S(0, rd));
+		uint_fast16_t rd = w6100.rd;
+		uint_fast16_t rs = w6100_read_reg16(W6X00_RXBUF_S(0, rd));
 		w6100.rd = rd + rs;
 
-		rd += sizeof(rs);
-		rs -= sizeof(rs);
+		rd += sizeof(uint16_t);
+		rs -= sizeof(uint16_t);
 
-		DCInvalidateRange(__builtin_assume_aligned(w6100.page, 32), rs);
-		w6100_read_cmd(W6X00_RXBUF_S(0, rd), w6100.page, rs);
-		eth_mac_receive(w6100.page, rs);
+		if (rs < 60 || rs > 1514) {
+			w6100.rd = w6100_read_reg16(W6X00_S0_RX_WR);
+		} else {
+			DCInvalidateRange(__builtin_assume_aligned(w6100.page, 32), rs);
+			w6100_read_cmd(W6X00_RXBUF_S(0, rd), w6100.page, rs);
+			eth_mac_receive(w6100.page, rs);
+		}
 
 		w6100_write_reg16(W6X00_S0_RX_RD, w6100.rd);
 		w6100_write_reg8(W6X00_S0_CR, W6X00_Sn_CR_RECV);

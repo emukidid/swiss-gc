@@ -1,5 +1,5 @@
 /* 
- * Copyright (c) 2017-2024, Extrems <extrems@extremscorner.org>
+ * Copyright (c) 2017-2026, Extrems <extrems@extremscorner.org>
  * 
  * This file is part of Swiss.
  * 
@@ -449,7 +449,7 @@ static bool arp_input(bba_page_t *page, eth_header_t *eth, arp_packet_t *arp, si
 
 static bool eth_input(bba_page_t *page, eth_header_t *eth, size_t size)
 {
-	if (size < MIN_FRAME_SIZE)
+	if (size < MIN_FRAME_SIZE || size > BBA_RX_MAX_PACKET_SIZE)
 		return true;
 
 	size -= sizeof(*eth);
