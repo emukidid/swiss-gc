@@ -87,6 +87,26 @@ static char *tooltips_global[PAGE_GLOBAL_MAX+1] = {
 		"This setting is stored in SRAM and will remain on reboot.",
 	[SET_APPS_VIDEOMODE] = "Apps Video Mode:\n\n"
 		"Applicable to libogc2 applications and very loosely so to libOGC.",
+	[SET_RT4K_OPTIM] = "RetroTINK-4K HDMI Input:\n\n"
+		"For GCDigital compatibility mode:\n"
+		" Requires FX-Framework firmware version 3.9.46.178 or later\n"
+		" and RetroTINK-4K firmware version 1.9.4 or later, and using\n"
+		" DV1-Direct mode.\n\n"
+		"For GCVideo compatibility mode:\n"
+		" Requires GCVideo-DVI firmware version 3.0 or later.",
+	[SET_DISABLE_RECALIB] = "Disable Controller Recalibration:\n\n"
+		"Avoids problems with non-compliant GameCube Controller\n"
+		"implementations.",
+	[SET_ENABLE_USBGECKO] = "Enable USB Gecko:\n\n"
+		"If a USB Gecko is present, messages output to the debug UART\n"
+		"will be redirected. When the USB host isn't actively reading from\n"
+		"the USB Gecko, it may cause the system to hang.\n\n"
+		"wiiload is also made available for iterative development.",
+	[SET_WAIT_USBGECKO] = "Wait for USB Gecko:\n\n"
+		"Wait for the transmit buffer to be read by the USB host when full."
+};
+
+static char *tooltips_hardware[PAGE_HARDWARE_MAX+1] = {
 	[SET_INIT_DRIVE] = "Init DVD Drive at startup:\n\n"
 		"Disabled - Leave it as-is (default)\n"
 		"Enabled - Deassert reset signal when Swiss starts\n\n"
@@ -119,23 +139,6 @@ static char *tooltips_global[PAGE_GLOBAL_MAX+1] = {
 		"Disabled - Use detect signal from the Digital AV Out (default)\n"
 		"Enabled - Force detection in the case of a hardware fault\n"
 		"Region Switch - Ease transition between SD/ED TV setups",
-	[SET_RT4K_OPTIM] = "RetroTINK-4K HDMI Input:\n\n"
-		"For GCDigital compatibility mode:\n"
-		" Requires FX-Framework firmware version 3.9.46.178 or later\n"
-		" and RetroTINK-4K firmware version 1.9.4 or later, and using\n"
-		" DV1-Direct mode.\n\n"
-		"For GCVideo compatibility mode:\n"
-		" Requires GCVideo-DVI firmware version 3.0 or later.",
-	[SET_DISABLE_RECALIB] = "Disable Controller Recalibration:\n\n"
-		"Avoids problems with non-compliant GameCube Controller\n"
-		"implementations.",
-	[SET_ENABLE_USBGECKO] = "Enable USB Gecko:\n\n"
-		"If a USB Gecko is present, messages output to the debug UART\n"
-		"will be redirected. When the USB host isn't actively reading from\n"
-		"the USB Gecko, it may cause the system to hang.\n\n"
-		"wiiload is also made available for iterative development.",
-	[SET_WAIT_USBGECKO] = "Wait for USB Gecko:\n\n"
-		"Wait for the transmit buffer to be read by the USB host when full.",
 	[SET_SIMMEMSIZE] = "Simulated MRAM Size:\n\n"
 		"Limits the amount of memory available on development hardware.",
 	[SET_TAU_CALIB] = "CPU Temperature Calibration:\n\n"
@@ -292,7 +295,7 @@ static char *tooltips_game[PAGE_GAME_DEFAULTS_MAX+1] = {
 };
 
 // Number of settings (including Back, Next, Save, Exit buttons) per page
-int settings_count_pp[PAGE_MAX+1] = {PAGE_GLOBAL_MAX, PAGE_INTERFACE_MAX, PAGE_NETWORK_MAX, PAGE_GAME_GLOBAL_MAX, PAGE_GAME_DEFAULTS_MAX, PAGE_GAME_MAX};
+int settings_count_pp[PAGE_MAX+1] = {PAGE_GLOBAL_MAX, PAGE_HARDWARE_MAX, PAGE_INTERFACE_MAX, PAGE_NETWORK_MAX, PAGE_GAME_GLOBAL_MAX, PAGE_GAME_DEFAULTS_MAX, PAGE_GAME_MAX};
 
 char* getDateFormatString(SwissSettings *settings) {
 	switch(settings->sramLanguage) {
@@ -320,6 +323,9 @@ char* get_tooltip(int page_num, int option) {
 	char *textPtr = NULL;
 	if(page_num == PAGE_GLOBAL) {
 		textPtr = tooltips_global[option];
+	}
+	else if(page_num == PAGE_HARDWARE) {
+		textPtr = tooltips_hardware[option];
 	}
 	else if(page_num == PAGE_INTERFACE) {
 		textPtr = tooltips_interface[option];
@@ -436,13 +442,11 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 		int scrollBarHeight = 90+(settings_per_page*20);
 		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_1_NEXT);
 		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_1_NEXT-1)),scrollBarTabHeight));
-		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Global Settings (1/6):"));
+		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Global Settings (1/7):"));
 		bool tvEnable = swissSettings.aveCompat != AVE_RVL_COMPAT;
-		bool dvdEnable = deviceHandler_getDeviceAvailable(&__device_dvd);
-		bool dtvEnable = !in_range(swissSettings.aveCompat, AVE_N_DOL_COMPAT, AVE_P_DOL_COMPAT);
 		bool rt4kEnable = in_range(swissSettings.aveCompat, GCDIGITAL_COMPAT, GCVIDEO_COMPAT);
 		// TODO settings to a new typedef that ties type etc all together, then draw a "page" of these rather than this at some point.
-		if(option < SET_INIT_DRIVE) {
+		if(option < SET_RT4K_OPTIM) {
 			drawSettingEntryString(page, &page_y_ofs, "System Boot Mode:", swissSettings.sramBoot ? "Production" : "Default", option == SET_SYS_BOOTMODE, true);
 			drawSettingEntryString(page, &page_y_ofs, "System Sound:", swissSettings.sramStereo ? "Stereo" : "Mono", option == SET_SYS_SOUND, true);
 			drawSettingEntryString(page, &page_y_ofs, "System Video:", sramVideoStr[swissSettings.sramVideo], option == SET_SYS_VIDEO, tvEnable);
@@ -457,26 +461,30 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 			drawSettingEntryString(page, &page_y_ofs, "Swiss Video Mode:", uiVModeStr, option == SET_SWISS_VIDEOMODE, true);
 			sprintf(appsVModeStr, "%s%s", getVideoModeString(getVideoModeFromSwissSetting(swissSettings.appsVMode ? : swissSettings.uiVMode)), swissSettings.appsVMode == 0 ? " (Auto) " : "");
 			drawSettingEntryString(page, &page_y_ofs, "Apps Video Mode:", appsVModeStr, option == SET_APPS_VIDEOMODE, true);
-		} else if(option < SET_SIMMEMSIZE) {
-			drawSettingEntryBoolean(page, &page_y_ofs, "Init DVD Drive at startup:", swissSettings.initDVDDriveAtStart, option == SET_INIT_DRIVE, dvdEnable);
-			drawSettingEntryBoolean(page, &page_y_ofs, "Stop DVD Drive motor:", swissSettings.stopMotor, option == SET_STOP_MOTOR, dvdEnable);
-			drawSettingEntryString(page, &page_y_ofs, "Configure Audio Buffer:", configAudioBufferStr[swissSettings.configAudioBuffer], option == SET_AUDIO_BUFFER, dvdEnable);
-			drawSettingEntryString(page, &page_y_ofs, "SD/IDE-EXI Speed:", swissSettings.exiSpeed ? "27 MHz" : "13.5 MHz", option == SET_EXI_SPEED, true);
-			drawSettingEntryString(page, &page_y_ofs, "AVE Compatibility:", aveCompatStr[swissSettings.aveCompat], option == SET_AVE_COMPAT, true);
-			drawSettingEntryString(page, &page_y_ofs, "Force DTV Status:", forceDTVStatusStr[swissSettings.forceDTVStatus], option == SET_FORCE_DTVSTATUS, dtvEnable);
+		} else {
 			drawSettingEntryBoolean(page, &page_y_ofs, "RetroTINK-4K HDMI Input:", swissSettings.rt4kOptim, option == SET_RT4K_OPTIM, rt4kEnable);
 			drawSettingEntryBoolean(page, &page_y_ofs, "Disable Controller Recalibration:", swissSettings.disableRecalibration, option == SET_DISABLE_RECALIB, true);
 			drawSettingEntryBoolean(page, &page_y_ofs, "Disable Controller Rumble:", swissSettings.disableRumble, option == SET_DISABLE_RUMBLE, true);
 			drawSettingEntryString(page, &page_y_ofs, "Enable USB Gecko:", enableUSBGeckoStr[swissSettings.enableUSBGecko], option == SET_ENABLE_USBGECKO, true);
 			drawSettingEntryBoolean(page, &page_y_ofs, "Wait for USB Gecko:", swissSettings.waitForUSBGecko, option == SET_WAIT_USBGECKO, true);
-		} else {
-			drawSettingEntryString(page, &page_y_ofs, "Simulated MRAM Size:", simulatedMemSizeStr[swissSettings.simulatedMemSize], option == SET_SIMMEMSIZE, true);
-			sprintf(sramTemperatureStr, "%+hi\260C", swissSettings.sramTemperature);
-			drawSettingEntryString(page, &page_y_ofs, "CPU Temperature Calibration:", sramTemperatureStr, option == SET_TAU_CALIB, is_gamecube());
 		}
 	}
+	else if(page_num == PAGE_HARDWARE) {
+		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Hardware Settings (2/7):"));
+		bool dvdEnable = deviceHandler_getDeviceAvailable(&__device_dvd);
+		bool dtvEnable = !in_range(swissSettings.aveCompat, AVE_N_DOL_COMPAT, AVE_P_DOL_COMPAT);
+		drawSettingEntryBoolean(page, &page_y_ofs, "Init DVD Drive at startup:", swissSettings.initDVDDriveAtStart, option == SET_INIT_DRIVE, dvdEnable);
+		drawSettingEntryBoolean(page, &page_y_ofs, "Stop DVD Drive motor:", swissSettings.stopMotor, option == SET_STOP_MOTOR, dvdEnable);
+		drawSettingEntryString(page, &page_y_ofs, "Configure Audio Buffer:", configAudioBufferStr[swissSettings.configAudioBuffer], option == SET_AUDIO_BUFFER, dvdEnable);
+		drawSettingEntryString(page, &page_y_ofs, "SD/IDE-EXI Speed:", swissSettings.exiSpeed ? "27 MHz" : "13.5 MHz", option == SET_EXI_SPEED, true);
+		drawSettingEntryString(page, &page_y_ofs, "AVE Compatibility:", aveCompatStr[swissSettings.aveCompat], option == SET_AVE_COMPAT, true);
+		drawSettingEntryString(page, &page_y_ofs, "Force DTV Status:", forceDTVStatusStr[swissSettings.forceDTVStatus], option == SET_FORCE_DTVSTATUS, dtvEnable);
+		drawSettingEntryString(page, &page_y_ofs, "Simulated MRAM Size:", simulatedMemSizeStr[swissSettings.simulatedMemSize], option == SET_SIMMEMSIZE, true);
+		sprintf(sramTemperatureStr, "%+hi\260C", swissSettings.sramTemperature);
+		drawSettingEntryString(page, &page_y_ofs, "CPU Temperature Calibration:", sramTemperatureStr, option == SET_TAU_CALIB, is_gamecube());
+	}
 	else if(page_num == PAGE_INTERFACE) {
-		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Interface Settings (2/6):"));
+		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Interface Settings (3/7):"));
 		drawSettingEntryString(page, &page_y_ofs, "File Browser Type:", fileBrowserTypeStr[swissSettings.fileBrowserType], option == SET_FILEBROWSER_TYPE, true);
 		drawSettingEntryString(page, &page_y_ofs, "File Browser Type for apps:", fileBrowserTypeStr[swissSettings.appsBrowserType], option == SET_APPSBROWSER_TYPE, true);
 		drawSettingEntryString(page, &page_y_ofs, "File Browser Type for games:", fileBrowserTypeStr[swissSettings.gameBrowserType], option == SET_GAMEBROWSER_TYPE, true);
@@ -493,7 +501,7 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 		int scrollBarHeight = 90+(settings_per_page*20);
 		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_3_BACK);
 		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_3_BACK-1)),scrollBarTabHeight));
-		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Network Settings (3/6):"));
+		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Network Settings (4/7):"));
 		bool netEnable = net_initialized || bba_exists(LOC_ANY);
 		// TODO settings to a new typedef that ties type etc all together, then draw a "page" of these rather than this at some point.
 		if(option < SET_FTP_USER) {
@@ -523,7 +531,7 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 		}
 	}
 	else if(page_num == PAGE_GAME_GLOBAL) {
-		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Global Game Settings (4/6):"));
+		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Global Game Settings (5/7):"));
 		bool enabledVideoPatches = swissSettings.disableVideoPatches < 2;
 		bool emulatedMemoryCard = devices[DEVICE_CUR] == NULL || (devices[DEVICE_CUR]->emulable & EMU_MEMCARD);
 		bool enabledHypervisor = devices[DEVICE_CUR] == NULL || (devices[DEVICE_CUR]->features & FEAT_HYPERVISOR);
@@ -544,7 +552,7 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 		int scrollBarHeight = 90+(settings_per_page*20);
 		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_5_BACK);
 		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_5_BACK-1)),scrollBarTabHeight));
-		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Default Game Settings (5/6):"));
+		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Default Game Settings (6/7):"));
 		bool enabledVideoPatches = swissSettings.disableVideoPatches < 2;
 		bool emulatedAudioStream = devices[DEVICE_CUR] == NULL || (devices[DEVICE_CUR]->emulable & EMU_AUDIO_STREAMING);
 		bool emulatedReadSpeed = devices[DEVICE_CUR] == NULL || (devices[DEVICE_CUR]->emulable & EMU_READ_SPEED);
@@ -584,7 +592,7 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 		int scrollBarHeight = 90+(settings_per_page*20);
 		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_6_BACK);
 		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_6_BACK-1)),scrollBarTabHeight));
-		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Current Game Settings (6/6):"));
+		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Current Game Settings (7/7):"));
 		bool enabledGamePatches = gameConfig != NULL && !gameConfig->forceCleanBoot;
 		if(enabledGamePatches) {
 			bool enabledVideoPatches = swissSettings.disableVideoPatches < 2;
@@ -747,33 +755,6 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 				swissSettings.appsVMode += direction;
 				swissSettings.appsVMode = (swissSettings.appsVMode + 9) % 9;
 			break;
-			case SET_INIT_DRIVE:
-				if(deviceHandler_getDeviceAvailable(&__device_dvd))
-					swissSettings.initDVDDriveAtStart ^= 1;
-			break;
-			case SET_STOP_MOTOR:
-				if(deviceHandler_getDeviceAvailable(&__device_dvd))
-					swissSettings.stopMotor ^= 1;
-			break;
-			case SET_AUDIO_BUFFER:
-				if(deviceHandler_getDeviceAvailable(&__device_dvd)) {
-					swissSettings.configAudioBuffer += direction;
-					swissSettings.configAudioBuffer = (swissSettings.configAudioBuffer + 3) % 3;
-				}
-			break;
-			case SET_EXI_SPEED:
-				swissSettings.exiSpeed ^= 1;
-			break;
-			case SET_AVE_COMPAT:
-				swissSettings.aveCompat += direction;
-				swissSettings.aveCompat = (swissSettings.aveCompat + AVE_COMPAT_MAX) % AVE_COMPAT_MAX;
-			break;
-			case SET_FORCE_DTVSTATUS:
-				if(!in_range(swissSettings.aveCompat, AVE_N_DOL_COMPAT, AVE_P_DOL_COMPAT)) {
-					swissSettings.forceDTVStatus += direction;
-					swissSettings.forceDTVStatus = (swissSettings.forceDTVStatus + 3) % 3;
-				}
-			break;
 			case SET_RT4K_OPTIM:
 				if(in_range(swissSettings.aveCompat, GCDIGITAL_COMPAT, GCVIDEO_COMPAT)) {
 					swissSettings.rt4kOptim ^= 1;
@@ -803,6 +784,48 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 			case SET_WAIT_USBGECKO:
 				swissSettings.waitForUSBGecko ^= 1;
 			break;
+		}
+		switch(option) {
+			case SET_SYS_VIDEO:
+			case SET_SWISS_VIDEOMODE:
+			case SET_RT4K_OPTIM:
+			{
+				// Change Swiss video mode if it was modified.
+				GXRModeObj *forcedMode = getVideoModeFromSwissSetting(swissSettings.uiVMode);
+				DrawVideoMode(forcedMode);
+			}
+			break;
+		}
+	}
+	else if(page == PAGE_HARDWARE) {
+		switch(option) {
+			case SET_INIT_DRIVE:
+				if(deviceHandler_getDeviceAvailable(&__device_dvd))
+					swissSettings.initDVDDriveAtStart ^= 1;
+			break;
+			case SET_STOP_MOTOR:
+				if(deviceHandler_getDeviceAvailable(&__device_dvd))
+					swissSettings.stopMotor ^= 1;
+			break;
+			case SET_AUDIO_BUFFER:
+				if(deviceHandler_getDeviceAvailable(&__device_dvd)) {
+					swissSettings.configAudioBuffer += direction;
+					swissSettings.configAudioBuffer = (swissSettings.configAudioBuffer + 3) % 3;
+				}
+			break;
+			case SET_EXI_SPEED:
+				swissSettings.exiSpeed ^= 1;
+			break;
+			case SET_AVE_COMPAT:
+				swissSettings.aveCompat += direction;
+				swissSettings.aveCompat = (swissSettings.aveCompat + AVE_COMPAT_MAX) % AVE_COMPAT_MAX;
+			break;
+			case SET_FORCE_DTVSTATUS:
+				if(!in_range(swissSettings.aveCompat, AVE_N_DOL_COMPAT, AVE_P_DOL_COMPAT)) {
+					swissSettings.forceDTVStatus += direction;
+					swissSettings.forceDTVStatus = (swissSettings.forceDTVStatus + 3) % 3;
+				}
+			break;
 			case SET_SIMMEMSIZE:
 				do {
 					swissSettings.simulatedMemSize += direction;
@@ -819,11 +842,8 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 			break;
 		}
 		switch(option) {
-			case SET_SYS_VIDEO:
-			case SET_SWISS_VIDEOMODE:
 			case SET_AVE_COMPAT:
 			case SET_FORCE_DTVSTATUS:
-			case SET_RT4K_OPTIM:
 			{
 				// Change Swiss video mode if it was modified.
 				GXRModeObj *forcedMode = getVideoModeFromSwissSetting(swissSettings.uiVMode);
@@ -1357,7 +1377,7 @@ int show_settings(int page, int option, ConfigEntry *config) {
 		if((btns & BUTTON_R) && page < PAGE_MAX) {
 			page++; option = 0;
 		}
-		if((btns & BUTTON_L) && page > PAGE_GLOBAL) {
+		if((btns & BUTTON_L) && page > PAGE_MIN) {
 			page--; option = 0;
 		}
 		if((btns & BUTTON_B))

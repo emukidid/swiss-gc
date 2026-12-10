@@ -322,7 +322,7 @@ int main(int argc, char *argv[])
 		swissSettings.configDeviceId = DEVICE_ID_UNK;
 	}
 	else if(swissSettings.aveCompat != AVE_RVL_COMPAT && swissSettings.lastDTVStatus != getRawDTVStatus()) {
-		show_settings(PAGE_GLOBAL, SET_AVE_COMPAT, NULL);
+		show_settings(PAGE_HARDWARE, SET_AVE_COMPAT, NULL);
 	}
 	// If there's no default config device, set it to the first writable device available
 	if(swissSettings.configDeviceId == DEVICE_ID_UNK) {
@@ -339,7 +339,7 @@ int main(int argc, char *argv[])
 					show_settings(PAGE_GLOBAL, SET_CONFIG_DEV, NULL);
 				}
 				else if(swissSettings.aveCompat != AVE_RVL_COMPAT && swissSettings.lastDTVStatus != getRawDTVStatus()) {
-					show_settings(PAGE_GLOBAL, SET_AVE_COMPAT, NULL);
+					show_settings(PAGE_HARDWARE, SET_AVE_COMPAT, NULL);
 				}
 				break;
 			}
