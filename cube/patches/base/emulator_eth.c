@@ -1,5 +1,5 @@
 /* 
- * Copyright (c) 2023-2024, Extrems <extrems@extremscorner.org>
+ * Copyright (c) 2023-2026, Extrems <extrems@extremscorner.org>
  * 
  * This file is part of Swiss.
  * 
@@ -75,7 +75,7 @@ void eth_mac_receive(const void *data, size_t size)
 	bba->length = sizeof(bba_header_t) + size;
 	bba->status = 0x00;
 
-	while (size) {
+	do {
 		int page_size = MIN(page[rwp + 1] - dst, size);
 		memcpy(dst, data, page_size);
 		data += page_size;
@@ -84,19 +84,15 @@ void eth_mac_receive(const void *data, size_t size)
 		if (rwp == rhbp) rwp = bp;
 		else rwp++;
 		dst = page[rwp];
+		if (rwp == rrp) return;
+	} while (size);
 
-		if (rwp == rrp)
-			break;
-	}
+	bba->next = rwp;
+	__sthbrx(&eth.mac.regs[BBA_RWP], rwp);
 
-	if (!size) {
-		bba->next = rwp;
-		__sthbrx(&eth.mac.regs[BBA_RWP], rwp);
-
-		if (eth.mac.regs[BBA_IMR] & BBA_IMR_RIM) {
-			eth.mac.regs[BBA_IR] |= BBA_IR_RI;
-			eth_update_interrupts();
-		}
+	if (eth.mac.regs[BBA_IMR] & BBA_IMR_RIM) {
+		eth.mac.regs[BBA_IR] |= BBA_IR_RI;
+		eth_update_interrupts();
 	}
 }
 
