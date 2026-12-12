@@ -148,7 +148,8 @@ int config_update_global(bool checkConfigDevice) {
 
 	// Write out Swiss settings
 	fprintf(fp, "# Swiss Configuration File!\r\n# Anything written in here will be lost!\r\n\r\n#!!Swiss Settings Start!!\r\n");
-	fprintf(fp, "SD/IDE Speed=%s\r\n", swissSettings.exiSpeed ? "32MHz":"16MHz");
+	fprintf(fp, "SD/IDE-EXI Speed=%iMHz\r\n", 1 << swissSettings.exiSpeed);
+	fprintf(fp, "WIZnet W5500 Speed=%iMHz\r\n", 1 << swissSettings.w5500Speed);
 	fprintf(fp, "System Boot Mode=%s\r\n", swissSettings.sramBoot ? "Production":"Default");
 	fprintf(fp, "System Sound=%s\r\n", swissSettings.sramStereo ? "Stereo":"Mono");
 	fprintf(fp, "System Video=%s\r\n", sramVideoStr[swissSettings.sramVideo]);
@@ -542,8 +543,11 @@ void config_parse_global(char *configData) {
 				}
 				
 				// Swiss settings
-				else if(!strcmp("SD/IDE Speed", name)) {
-					swissSettings.exiSpeed = !strcmp("32MHz", value);
+				else if(!strcmp("SD/IDE-EXI Speed", name) || !strcmp("SD/IDE Speed", name)) {
+					swissSettings.exiSpeed = !strcmp("32MHz", value) ? EXI_SPEED32MHZ : EXI_SPEED16MHZ;
+				}
+				else if(!strcmp("WIZnet W5500 Speed", name)) {
+					swissSettings.w5500Speed = !strcmp("32MHz", value) ? EXI_SPEED32MHZ : EXI_SPEED16MHZ;
 				}
 				else if(!strcmp("System Boot Mode", name)) {
 					swissSettings.sramBoot = !strcmp("Production", value) ? SYS_BOOT_PRODUCTION : SYS_BOOT_DEVELOPMENT;
@@ -1143,6 +1147,10 @@ void config_init_environ() {
 	if(value != NULL) {
 		swissSettings.rt4kOptim = !!atoi(value);
 	}
+	value = getenv("W5500_SPEED_MHZ");
+	if(value != NULL) {
+		swissSettings.w5500Speed = (fls(atoi(value)) ? : EXI_SPEEDMAX) - 1;
+	}
 }
 
 void config_update_environ() {
@@ -1186,6 +1194,9 @@ void config_update_environ() {
 		setenv("VIDEO_PIXEL_PERFECT", "1", 1);
 	else
 		unsetenv("VIDEO_PIXEL_PERFECT");
+	
+	sprintf(txtbuffer, "W5500_SPEED_MHZ=%i", 1 << swissSettings.w5500Speed);
+	putenv(txtbuffer);
 	
 	unsetenv("WIILOAD");
 	

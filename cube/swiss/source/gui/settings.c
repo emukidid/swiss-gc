@@ -127,6 +127,10 @@ static char *tooltips_hardware[PAGE_HARDWARE_MAX+1] = {
 		"The clock speed to try using on the EXI bus for SD cards and\n"
 		"IDE-EXI devices. 27 MHz may not work with some SD cards or\n"
 		"SD card adapters.",
+	[SET_W5500_SPEED] = "WIZnet W5500 Speed:\n\n"
+		"The clock speed to try using on the EXI bus for the ETH2SP1.\n"
+		"27 MHz may not be stable on certain hardware.\n\n"
+		"Requires a restart to take effect.",
 	[SET_AVE_COMPAT] = "AVE Compatibility:\n\n"
 		"Sets the compatibility mode for the used audio/video encoder.\n\n"
 		"AVE N-DOL - Output PAL as NTSC 50\n"
@@ -383,6 +387,8 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 	char sramHOffsetStr[8];
 	char uiVModeStr[21];
 	char appsVModeStr[21];
+	char exiSpeedStr[15];
+	char w5500SpeedStr[15];
 	char sramTemperatureStr[8];
 	char bbaNetmaskStr[8];
 	char forceVOffsetStr[8];
@@ -476,7 +482,10 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 		drawSettingEntryBoolean(page, &page_y_ofs, "Init DVD Drive at startup:", swissSettings.initDVDDriveAtStart, option == SET_INIT_DRIVE, dvdEnable);
 		drawSettingEntryBoolean(page, &page_y_ofs, "Stop DVD Drive motor:", swissSettings.stopMotor, option == SET_STOP_MOTOR, dvdEnable);
 		drawSettingEntryString(page, &page_y_ofs, "Configure Audio Buffer:", configAudioBufferStr[swissSettings.configAudioBuffer], option == SET_AUDIO_BUFFER, dvdEnable);
-		drawSettingEntryString(page, &page_y_ofs, "SD/IDE-EXI Speed:", swissSettings.exiSpeed ? "27 MHz" : "13.5 MHz", option == SET_EXI_SPEED, true);
+		sprintf(exiSpeedStr, "%.3g MHz", exiSpeeds[swissSettings.exiSpeed]);
+		drawSettingEntryString(page, &page_y_ofs, "SD/IDE-EXI Speed:", exiSpeedStr, option == SET_EXI_SPEED, true);
+		sprintf(w5500SpeedStr, "%.3g MHz", exiSpeeds[swissSettings.w5500Speed]);
+		drawSettingEntryString(page, &page_y_ofs, "WIZnet W5500 Speed:", w5500SpeedStr, option == SET_W5500_SPEED, true);
 		drawSettingEntryString(page, &page_y_ofs, "AVE Compatibility:", aveCompatStr[swissSettings.aveCompat], option == SET_AVE_COMPAT, true);
 		drawSettingEntryString(page, &page_y_ofs, "Force DTV Status:", forceDTVStatusStr[swissSettings.forceDTVStatus], option == SET_FORCE_DTVSTATUS, dtvEnable);
 		drawSettingEntryString(page, &page_y_ofs, "Simulated MRAM Size:", simulatedMemSizeStr[swissSettings.simulatedMemSize], option == SET_SIMMEMSIZE, true);
@@ -815,6 +824,9 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 			break;
 			case SET_EXI_SPEED:
 				swissSettings.exiSpeed ^= 1;
+			break;
+			case SET_W5500_SPEED:
+				swissSettings.w5500Speed ^= 1;
 			break;
 			case SET_AVE_COMPAT:
 				swissSettings.aveCompat += direction;

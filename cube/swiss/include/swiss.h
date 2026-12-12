@@ -107,6 +107,7 @@ typedef struct {
 	int hasDVDDrive;	// 0 if none, 1 if something
 	int hasFlippyDrive;
 	int exiSpeed;
+	int w5500Speed;
 	int uiVMode;	// What mode to force Swiss into
 	int appsVMode;
 	int gameVMode;	// What mode to force a Game into

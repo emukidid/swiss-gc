@@ -2119,7 +2119,7 @@ void load_game() {
 		msgBox = DrawRepublish(msgBox, DrawMessageBox(D_WARN, "Device does not support audio streaming.\nThis may impact playability."));
 		sleep(5);
 	}
-	if(swissSettings.exiSpeed && (devices[DEVICE_CUR]->quirks & QUIRK_EXI_SPEED)) {
+	if(swissSettings.exiSpeed == EXI_SPEED32MHZ && (devices[DEVICE_CUR]->quirks & QUIRK_EXI_SPEED)) {
 		msgBox = DrawRepublish(msgBox, DrawMessageBox(D_WARN, "Device is operating in a degraded state.\nThis may impact playability."));
 		sleep(5);
 	}
@@ -2789,7 +2789,8 @@ void select_device(int type)
 			DrawAddChild(deviceSelectBox, exiOptionsLabel);
 			if(inAdvanced) {
 				// Draw speed selection if advanced menu is showing.
-				uiDrawObj_t *exiSpeedLabel = DrawStyledLabel(getVideoMode()->fbWidth-161, 392, swissSettings.exiSpeed ? "Speed: 27 MHz":"Speed: 13.5 MHz", 0.65f, ALIGN_LEFT, defaultColor);
+				sprintf(txtbuffer, "Speed: %.3g MHz", exiSpeeds[swissSettings.exiSpeed]);
+				uiDrawObj_t *exiSpeedLabel = DrawStyledLabel(getVideoMode()->fbWidth-161, 392, txtbuffer, 0.65f, ALIGN_LEFT, defaultColor);
 				DrawAddChild(deviceSelectBox, exiSpeedLabel);
 			}
 		}
@@ -2822,7 +2823,7 @@ void select_device(int type)
 		}
 		if(inAdvanced) {
 			if((btns & BUTTON_RIGHT) || (btns & BUTTON_LEFT)) {
-				swissSettings.exiSpeed^=1;
+				swissSettings.exiSpeed ^= 1;
 			}
 		}
 		else {

@@ -313,7 +313,7 @@ s32 deviceHandler_FAT_setupFile(file_handle* file, file_handle* file2, Executabl
 			// Is the HDD in use a 48 bit LBA supported HDD?
 			*(vu8*)VAR_ATA_LBA48 = ataDriveInfo.lba48Support;
 			// Copy the actual freq
-			*(vu8*)VAR_EXI_CPR = (exi_channel << 6) | ((1 << exi_device) << 3) | (swissSettings.exiSpeed ? EXI_SPEED32MHZ : EXI_SPEED16MHZ);
+			*(vu8*)VAR_EXI_CPR = (exi_channel << 6) | ((1 << exi_device) << 3) | swissSettings.exiSpeed;
 		}
 		// Device slot (0, 1 or 2)
 		*(vu8*)VAR_EXI_SLOT = (*(vu8*)VAR_EXI_SLOT & 0xF0) | (((exi_device << 2) | exi_channel) & 0x0F);
@@ -334,16 +334,11 @@ s32 fatFs_Mount(file_handle* file) {
 	return f_mount(file->device->context, file->name, 1);
 }
 
-void setSDGeckoSpeed(int slot, bool fast) {
-	sdgecko_setSpeed(slot, fast ? EXI_SPEED32MHZ : EXI_SPEED16MHZ);
-	print_debug("SD speed set to %s\n", (fast ? "32MHz":"16MHz"));
-}
-
 s32 deviceHandler_FAT_init(file_handle* file) {
 	int isSDCard = IS_SDCARD(file);
 	int slot = GET_SLOT(file);
 	if(isSDCard) {
-		setSDGeckoSpeed(slot, swissSettings.exiSpeed);
+		sdgecko_setSpeed(slot, swissSettings.exiSpeed);
 	}
 	file->status = fatFs_Mount(file);
 	if(isSDCard) {
@@ -352,7 +347,7 @@ s32 deviceHandler_FAT_init(file_handle* file) {
 		else
 			file->device->quirks &= ~QUIRK_EXI_NO_DMA;
 		
-		if(sdgecko_getSpeed(slot) < EXI_SPEED32MHZ)
+		if(sdgecko_getSpeed(slot) != EXI_SPEED32MHZ)
 			file->device->quirks |=  QUIRK_EXI_SPEED;
 		else
 			file->device->quirks &= ~QUIRK_EXI_SPEED;
