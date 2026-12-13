@@ -891,7 +891,7 @@ DEVICEHANDLER_INTERFACE __device_mcp_c = {
 	.deviceName = "MMCE - Serial Port 2",
 	.deviceDescription = "Supported File System(s): FAT16, FAT32, exFAT",
 	.deviceTexture = {TEX_SDSMALL, 59, 78, 64, 80},
-	.features = FEAT_READ|FEAT_WRITE|FEAT_BOOT_GCM|FEAT_BOOT_DEVICE|FEAT_CONFIG_DEVICE|FEAT_AUTOLOAD_DOL|FEAT_THREAD_SAFE|FEAT_PATCHES,
+	.features = FEAT_READ|FEAT_WRITE|FEAT_BOOT_DEVICE|FEAT_CONFIG_DEVICE|FEAT_AUTOLOAD_DOL|FEAT_THREAD_SAFE,
 	.location = LOC_SERIAL_PORT_2,
 	.initial = &initial_MCP_C,
 	.test = deviceHandler_FAT_test_mcp_c,
@@ -909,6 +909,4 @@ DEVICEHANDLER_INTERFACE __device_mcp_c = {
 	.hideFile = deviceHandler_FAT_hideFile,
 	.deinit = deviceHandler_FAT_deinit,
 	.status = deviceHandler_FAT_status,
-	.emulated = deviceHandler_FAT_emulated_mmce,
-	.setupFile = deviceHandler_FAT_setupFile,
 };

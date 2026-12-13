@@ -495,7 +495,7 @@ int install_code(int final)
 		print_debug("Installing Patch for FlippyDrive\n");
 	} 
 	// MMCE
-	else if(devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b || devices[DEVICE_CUR] == &__device_mcp_c) {
+	else if(devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) {
 		switch (devices[DEVICE_CUR]->emulated()) {
 			case EMU_NONE:
 				break;
@@ -5597,8 +5597,8 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 		if (SetInterruptMask) {
 			// MMCE: the patch owns the device's EXI interrupt, keep the game from masking it
 			if ((devices[DEVICE_CUR]->emulated() & (EMU_MEMCARD | EMU_ETHERNET | EMU_BUS_ARBITER)) ||
-				((devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b ||
-				  devices[DEVICE_CUR] == &__device_mcp_c) && devices[DEVICE_CUR]->emulated())) {
+				((devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) &&
+				  devices[DEVICE_CUR]->emulated())) {
 				switch (j) {
 					case 0:
 					case 1:
@@ -6477,7 +6477,7 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 						break;
 				}
 			}
-			// MMCE: the patch locks as device 2 in slots A and B, let debug builds accept it
+			// MMCE: the patch locks as device 1 in slots A and B, let debug builds accept it
 			else if ((devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) &&
 				devices[DEVICE_CUR]->emulated()) {
 				switch (j) {
