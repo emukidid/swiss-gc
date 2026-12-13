@@ -19,8 +19,6 @@
 #define SECTOR_SIZE			512
 // Yield EXI and check for small queued requests at each batch boundary
 #define BATCH_SIZE			(8 * SECTOR_SIZE)
-// The device can miss a select right after a deselect (2 us measured)
-#define SELECT_GAP_US		5
 // Busy, program/erase completion or error
 #define CARD_IO_STATUS		0x9E
 
@@ -29,8 +27,10 @@
 #define exi_device			((*(u8*)VAR_EXI_SLOT & 0xC) >> 2)
 #define exi_regs			(*(vu32**)VAR_EXI_REGS)
 // The game's EXIDetach refuses while device 0 holds the lock, which leaves a card
-// probe that found it locked attached and the memory card looking absent
-#define exi_lock_device		(exi_channel == EXI_CHANNEL_2 ? exi_device : EXI_DEVICE_2)
+// probe that found it locked attached and the memory card looking absent. The
+// lock's unlock queue has one waiter per device: device 1 (RTC/SRAM) never
+// queues one, device 2 does (EXIGetID of SP1).
+#define exi_lock_device		(exi_channel == EXI_CHANNEL_2 ? exi_device : EXI_DEVICE_1)
 #define tc_interrupt		(OS_INTERRUPT_EXI_0_TC + 3 * exi_channel)
 // On Serial Port 2 the device's INT arrives as the PI debug interrupt
 #define ready_interrupt		(exi_channel == EXI_CHANNEL_2 ? OS_INTERRUPT_PI_DEBUG : OS_INTERRUPT_EXI_0_EXI + 3 * exi_channel)
@@ -44,10 +44,17 @@ typedef struct {
 	frag_callback callback;
 } mmce_request;
 
+// What the next INT means while the patch holds the lock
+typedef enum {
+	WAIT_SECTOR,	// the requested sector is ready (or written)
+	WAIT_DEVICE,	// the device is back from a card reload
+	WAIT_CARD,		// the game's program/erase completed
+} mmce_wait;
+
 static struct {
 	mmce_request queue[QUEUE_SIZE], *active;
 	OSAlarm alarm;
-	OSTick deselect_time;
+	mmce_wait wait;
 	uint32_t cached_sector;
 	uint16_t transferred;
 	bool locked;
@@ -68,7 +75,6 @@ static void exi_clear_interrupts(bool exi, bool tc, bool ext)
 
 static void exi_select_cpr(u8 cpr)
 {
-	while (OSGetTick() - mmce.deselect_time < OSMicrosecondsToTicks(SELECT_GAP_US));
 	exi_regs[0] = (exi_regs[0] & 0x405) | ((cpr << 4) & 0x3F0);
 }
 
@@ -86,7 +92,6 @@ static void exi_selectcard()
 static void exi_deselect()
 {
 	exi_regs[0] = (exi_regs[0] & 0x405) | 0x8;
-	mmce.deselect_time = OSGetTick();
 }
 
 static void exi_imm_write(u32 data, int len)
@@ -134,7 +139,7 @@ static bool mmce_reconnected()
 }
 
 // Native CARD releases EXI while a program or erase is pending. Its completion
-// shares INT with MMCE and is cleared by the game. Memory card slots only.
+// shares INT with MMCE and belongs to the game. Memory card slots only.
 static bool card_busy()
 {
 	if (mmce_ready())
@@ -198,15 +203,25 @@ static void finish_request(OSAlarm *alarm, OSContext *context)
 	next_request();
 }
 
-// The device went away during the request: start it over once it is back
+// The device went away during the request, or is back: start it over
 static void restart_request()
 {
 	mmce.cache_valid = false;
-	OSSetAlarm(&mmce.alarm, OSMillisecondsToTicks(1), start_request);
+	OSSetAlarm(&mmce.alarm, 0, start_request);
 }
 
-static void wait_ready()
+// The game's program/erase completed: give the lock back, so that the game's
+// handler takes the INT first (it is pending once unlocked), then start over
+static void yield_to_card(OSAlarm *alarm, OSContext *context)
 {
+	mmce.locked = false;
+	EXIUnlock(exi_channel);
+	OSSetAlarm(&mmce.alarm, 0, start_request);
+}
+
+static void wait_ready(mmce_wait wait)
+{
+	mmce.wait = wait;
 	// INT latches on its falling edge: an earlier edge is taken on unmask
 	set_interrupt_handler(ready_interrupt, ready_interrupt_handler);
 	unmask_interrupts(OS_INTERRUPTMASK(ready_interrupt));
@@ -219,9 +234,14 @@ static void ready_interrupt_handler(OSInterrupt interrupt, OSContext *context)
 	mmce_request *req = mmce.active;
 
 	mask_interrupts(OS_INTERRUPTMASK(interrupt));
+	if (mmce.wait == WAIT_CARD) {
+		// Not ours: leave it latched for the game
+		OSSetAlarm(&mmce.alarm, 0, yield_to_card);
+		return;
+	}
 	mmce_clear_ready();
 
-	if (mmce_reconnected()) {
+	if (mmce.wait == WAIT_DEVICE || mmce_reconnected()) {
 		restart_request();
 		return;
 	}
@@ -276,7 +296,7 @@ static void transfer_complete(OSInterrupt interrupt, OSContext *context)
 	if (WRITE && req->write) {
 		// The device acknowledges the payload after deselect
 		mmce.transferred = length;
-		wait_ready();
+		wait_ready(WAIT_SECTOR);
 		return;
 	}
 
@@ -290,7 +310,13 @@ static void transfer_complete(OSInterrupt interrupt, OSContext *context)
 		OSSetAlarm(&mmce.alarm, 0, finish_request);
 		return;
 	}
-	wait_ready();
+	wait_ready(WAIT_SECTOR);
+}
+
+// The lock is free again (called from the holder's EXIUnlock)
+static void lock_released(s32 chan, OSContext *context)
+{
+	start_request(NULL, NULL);
 }
 
 static void start_request(OSAlarm *alarm, OSContext *context)
@@ -302,18 +328,31 @@ static void start_request(OSAlarm *alarm, OSContext *context)
 		mmce.locked = false;
 		EXIUnlock(exi_channel);
 	}
+	if (!req)
+		return;
 
 	// EXILock masks the game's device interrupt, so sample it first
 	bool native_card = exi_channel < EXI_CHANNEL_2 && (exi_regs[0] & 0x1);
-	// The EXI unlock queue has one waiter per device. Leave that entry to CARD.
-	if (!mmce_present() || !EXILock(exi_channel, exi_lock_device, NULL))
-		goto retry;
-	if (native_card && card_busy()) {
-		EXIUnlock(exi_channel);
-		goto retry;
-	}
-
+	if (!EXILock(exi_channel, exi_lock_device, (EXICallback)lock_released))
+		return;
 	mmce.locked = true;
+
+	if (exi_channel == EXI_CHANNEL_2)
+		mmce_clear_ready();
+	else
+		exi_clear_interrupts(false, false, true);
+	if (!mmce_present()) {
+		wait_ready(WAIT_DEVICE);
+		return;
+	}
+	if (native_card && card_busy()) {
+		// Its INT may already be latched: then it is taken right away
+		wait_ready(WAIT_CARD);
+		return;
+	}
+	if (exi_channel != EXI_CHANNEL_2)
+		exi_clear_interrupts(true, false, false);
+
 	mmce.transferred = 0;
 	uint32_t sector = req->sector;
 	if (WRITE && req->write) {
@@ -331,20 +370,11 @@ static void start_request(OSAlarm *alarm, OSContext *context)
 	}
 
 	uint32_t count = (req->length - mmce.transferred + block_offset() + SECTOR_SIZE - 1) / SECTOR_SIZE;
-	if (exi_channel == EXI_CHANNEL_2)
-		mmce_clear_ready();
-	else
-		exi_clear_interrupts(true, false, true);
-
 	exi_select();
 	exi_imm_write((WRITE && req->write ? 0x8B220000 : 0x8B200000) | (sector >> 16), 4);
 	exi_imm_write((sector << 16) | count, 4);
 	exi_deselect();
-	wait_ready();
-	return;
-
-retry:
-	OSSetAlarm(&mmce.alarm, OSMillisecondsToTicks(1), start_request);
+	wait_ready(WAIT_SECTOR);
 }
 
 bool do_read_write_async(void *buffer, uint32_t length, uint32_t offset, uint64_t sector, bool write, frag_callback callback)
