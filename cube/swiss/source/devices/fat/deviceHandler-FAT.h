@@ -34,6 +34,7 @@ extern s32 deviceHandler_FAT_deinit(file_handle* file);
 extern char* deviceHandler_FAT_status(file_handle* file);
 
 extern s32 fatFs_Mount(file_handle* file);
+extern void mmce_set_game_access_mode(DEVICEHANDLER_INTERFACE *device);
 
 #endif
 

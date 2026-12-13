@@ -262,7 +262,7 @@ s32 deviceHandler_FAT_setupFile(file_handle* file, file_handle* file2, Executabl
 	
 	if(swissSettings.emulateMemoryCard) {
 		ensure_path(DEVICE_CUR, "swiss/saves", NULL, false);
-		if(devices[DEVICE_CUR] != &__device_sd_a && devices[DEVICE_CUR] != &__device_ata_a && devices[DEVICE_CUR] != &__device_ata_c) {
+		if(devices[DEVICE_CUR] != &__device_sd_a && devices[DEVICE_CUR] != &__device_ata_a && devices[DEVICE_CUR] != &__device_ata_c && devices[DEVICE_CUR] != &__device_mcp_a) {
 			memset(&patchFile, 0, sizeof(file_handle));
 			concatf_path(patchFile.name, devices[DEVICE_CUR]->initial->name, "swiss/saves/MemoryCardA.%s.raw", wodeRegionToString(GCMDisk.RegionCode));
 			
@@ -277,7 +277,7 @@ s32 deviceHandler_FAT_setupFile(file_handle* file, file_handle* file2, Executabl
 			devices[DEVICE_CUR]->closeFile(&patchFile);
 		}
 		
-		if(devices[DEVICE_CUR] != &__device_sd_b && devices[DEVICE_CUR] != &__device_ata_b) {
+		if(devices[DEVICE_CUR] != &__device_sd_b && devices[DEVICE_CUR] != &__device_ata_b && devices[DEVICE_CUR] != &__device_mcp_b) {
 			memset(&patchFile, 0, sizeof(file_handle));
 			concatf_path(patchFile.name, devices[DEVICE_CUR]->initial->name, "swiss/saves/MemoryCardB.%s.raw", wodeRegionToString(GCMDisk.RegionCode));
 			
@@ -539,15 +539,35 @@ u32 deviceHandler_FAT_emulated_ata() {
 		return EMU_READ | EMU_BUS_ARBITER;
 }
 
-// No read speed emulation (does not fit) or emulated memory card (the device has one)
+// No read speed emulation (does not fit). The emulated memory card puts the
+// device in exclusive mode, see mmce_set_game_access_mode()
 u32 deviceHandler_FAT_emulated_mmce() {
 	if ((swissSettings.emulateAudioStream == 1 && swissSettings.audioStreaming) ||
 		swissSettings.emulateAudioStream > 1)
 		return EMU_READ | EMU_AUDIO_STREAMING;
 	else if (swissSettings.emulateEthernet && (devices[DEVICE_CUR]->emulable & EMU_ETHERNET))
 		return EMU_READ | EMU_ETHERNET | EMU_NO_PAUSING;
+	else if (swissSettings.emulateMemoryCard)
+		return EMU_READ | EMU_MEMCARD;
 	else
 		return EMU_READ;
+}
+
+// The game gets the SD card in exclusive (read-write) mode only for the
+// emulated memory card, whose saves the patch writes there. Otherwise it
+// stays read-only, which keeps the device's own memory card available.
+void mmce_set_game_access_mode(DEVICEHANDLER_INTERFACE *device) {
+	s32 chan;
+	s32 ret;
+
+	if (device != &__device_mcp_a && device != &__device_mcp_b)
+		return;
+	if (!getExiDeviceByLocation(device->location, &chan, NULL))
+		return;
+	// Its driver let go of the channel: probe again before using it
+	while ((ret = MMCE_ProbeEx(chan)) == MMCE_RESULT_BUSY);
+	if (ret == MMCE_RESULT_READY)
+		MMCE_SetAccessMode(chan, (device->emulated() & EMU_MEMCARD) ? MMCE_MODE_READWRITE : MMCE_MODE_READONLY);
 }
 
 char* deviceHandler_FAT_status(file_handle* file) {
@@ -836,6 +856,7 @@ DEVICEHANDLER_INTERFACE __device_mcp_a = {
 	.deviceDescription = "Supported File System(s): FAT16, FAT32, exFAT",
 	.deviceTexture = {TEX_SDSMALL, 59, 78, 64, 80},
 	.features = FEAT_READ|FEAT_WRITE|FEAT_BOOT_GCM|FEAT_BOOT_DEVICE|FEAT_CONFIG_DEVICE|FEAT_AUTOLOAD_DOL|FEAT_THREAD_SAFE|FEAT_PATCHES,
+	.emulable = EMU_READ|EMU_AUDIO_STREAMING|EMU_MEMCARD,
 	.location = LOC_MEMCARD_SLOT_A,
 	.initial = &initial_MCP_A,
 	.test = deviceHandler_FAT_test_mcp_a,
@@ -864,6 +885,7 @@ DEVICEHANDLER_INTERFACE __device_mcp_b = {
 	.deviceDescription = "Supported File System(s): FAT16, FAT32, exFAT",
 	.deviceTexture = {TEX_SDSMALL, 59, 78, 64, 80},
 	.features = FEAT_READ|FEAT_WRITE|FEAT_BOOT_GCM|FEAT_BOOT_DEVICE|FEAT_CONFIG_DEVICE|FEAT_AUTOLOAD_DOL|FEAT_THREAD_SAFE|FEAT_PATCHES,
+	.emulable = EMU_READ|EMU_AUDIO_STREAMING|EMU_MEMCARD,
 	.location = LOC_MEMCARD_SLOT_B,
 	.initial = &initial_MCP_B,
 	.test = deviceHandler_FAT_test_mcp_b,
