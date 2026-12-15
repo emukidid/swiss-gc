@@ -1299,7 +1299,6 @@ void load_app(ExecutableFile *fileToPatch)
 	if(!(devices[DEVICE_CUR]->quirks & QUIRK_NO_DEINIT)) {
 		devices[DEVICE_CUR]->deinit(devices[DEVICE_CUR]->initial);
 	}
-	mmce_set_game_access_mode(devices[DEVICE_CUR]);
 	if(devices[DEVICE_CUR]->location & LOC_DVD_CONNECTOR) {
 		// Check DVD Status, make sure it's error code 0
 		print_debug("DVD: %08X\n",dvd_get_error());
