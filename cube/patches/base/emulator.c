@@ -353,8 +353,12 @@ static void exi_read(unsigned index, uint32_t *value)
 				mask |= 0b00000000000011;
 			if (chan == EXI_CHANNEL_0 && (dev & (1 << EXI_DEVICE_2)))
 				mask |= 0b00001111111100;
-			if (chan == (*VAR_EXI_SLOT & 0x0F) ||
-				chan == (*VAR_EXI_SLOT & 0xF0) >> 4)
+			// An MMCE is also the game's memory card: keep it present
+			#ifndef MMCE
+			if (chan == (*VAR_EXI_SLOT & 0x0F))
+				mask |= 0b01000000000000;
+			#endif
+			if (chan == (*VAR_EXI_SLOT & 0xF0) >> 4)
 				mask |= 0b01000000000000;
 
 			*value = exi.reg[chan].cpr | (EXI[chan][0] & ~mask);
@@ -393,12 +397,16 @@ static void exi_write(unsigned index, uint32_t value)
 				mask |= 0b00000000000011;
 			if (chan == EXI_CHANNEL_0 && ((dev | dev2) & (1 << EXI_DEVICE_2))) {
 				mask |= 0b00001111111100;
-			} else if (chan == *VAR_EXI_CPR >> 6) {
+			}
+			#ifndef MMCE
+			// The game's memory card is the MMCE: let its selects through
+			else if (chan == *VAR_EXI_CPR >> 6) {
 				if ((dev | dev2) & *VAR_EXI_CPR >> 3)
 					mask |= 0b00001110000000;
 				if (~dev & dev2)
 					end_read();
 			}
+			#endif
 
 			EXI[chan][0] = (value & ~mask) | (EXI[chan][0] & mask2);
 
