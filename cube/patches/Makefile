@@ -907,7 +907,7 @@ flippy.eth.bin:
 mmce.bin:
 	@echo Building MMCE Patch ...
 	@$(CC) -Os $(OPTS) -c base/base.S
-	@$(CC) -Os $(OPTS) -c base/emulator.c -DASYNC_READ
+	@$(CC) -Os $(OPTS) -c base/emulator.c -DASYNC_READ -DMMCE
 	@$(CC) -Os $(OPTS) -c base/emulator_dvd.c -DREAD_SPEED_TIER=2
 	@$(CC) -Os $(OPTS) -c base/frag.c
 	@$(CC) -Os $(OPTS) -c base/interrupt.c -DIRQ_MASK=0b00000000011011000000000000000000
@@ -947,7 +947,7 @@ mmce.card.bin:
 mmce.dtk.bin:
 	@echo Building MMCE Patch + DTK ...
 	@$(CC) -Os $(OPTS) -c base/base.S
-	@$(CC) -Os $(OPTS) -c base/emulator.c -DASYNC_READ -DDTK
+	@$(CC) -Os $(OPTS) -c base/emulator.c -DASYNC_READ -DDTK -DMMCE
 	@$(CC) -Os $(OPTS) -c base/audio.c
 	@$(CC) -Os $(OPTS) -c base/fifo.c
 	@$(CC) -Os $(OPTS) -c base/frag.c

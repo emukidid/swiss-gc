@@ -53,6 +53,29 @@ static void pi_update_interrupts(void)
 		PI[0] = 1;
 }
 
+#ifdef MMCE
+void mmce_card_command(uint8_t command);
+
+// The MMCE is also the game's memory card: the first transfer after the game
+// selects it carries a memory card command, see mmce_card_command()
+static bool card_command;
+
+static void sniff_select(unsigned chan, unsigned dev, unsigned dev2)
+{
+	if (chan == *VAR_EXI_CPR >> 6 && (~dev & dev2 & *VAR_EXI_CPR >> 3))
+		card_command = true;
+}
+
+static void sniff_transfer(unsigned chan, uint32_t cr, uint32_t data)
+{
+	if (chan == *VAR_EXI_CPR >> 6 && card_command && (cr & 0b000001)) {
+		card_command = false;
+		if ((cr & 0b001110) == (EXI_WRITE << 2))
+			mmce_card_command(data >> 24);
+	}
+}
+#endif
+
 #ifdef CARD_EMULATOR
 static struct {
 	union {
@@ -392,6 +415,9 @@ static void exi_write(unsigned index, uint32_t value)
 				exi.reg[chan].cpr = (value & 0b10011111110101) | (exi.reg[chan].cpr & 0b11100000001010);
 
 			dev2 = (exi.reg[chan].cpr >> 7) & 0b111;
+			#ifdef MMCE
+			sniff_select(chan, dev, dev2);
+			#endif
 
 			if (chan == EXI_CHANNEL_2)
 				mask |= 0b00000000000011;
@@ -445,6 +471,9 @@ static void exi_write(unsigned index, uint32_t value)
 						exi_complete_transfer(chan);
 					}
 				} else {
+					#ifdef MMCE
+					sniff_transfer(chan, exi.reg[chan].cr, exi.reg[chan].data);
+					#endif
 					EXI[chan][1] = exi.reg[chan].mar;
 					EXI[chan][2] = exi.reg[chan].length;
 					EXI[chan][4] = exi.reg[chan].data;
@@ -468,9 +497,12 @@ static void exi_read(unsigned index, uint32_t *value)
 
 	switch (index % 5) {
 		case 0:
+			// An MMCE is also the game's memory card: keep it present
+			#ifndef MMCE
 			if (chan == (*VAR_EXI_SLOT & 0x0F) ||
 				chan == (*VAR_EXI_SLOT & 0xF0) >> 4)
 				mask |= 0b01000000000000;
+			#endif
 			#ifdef USB
 			if (chan == EXI_CHANNEL_1)
 				mask |= 0b01000000000000;
@@ -498,11 +530,15 @@ static void exi_write(unsigned index, uint32_t value)
 			dev2 = (value >> 7) & 0b111;
 
 			if (~dev & dev2) {
+				#ifdef MMCE
+				sniff_select(chan, dev, dev2);
+				#else
 				if (chan == *VAR_EXI_CPR >> 6) {
 					if (dev2 & *VAR_EXI_CPR >> 3)
 						mask |= 0b00001110000000;
 					end_read();
 				}
+				#endif
 				#ifdef BBA
 				if (chan == EXI_CHANNEL_0 && (dev2 & (1 << EXI_DEVICE_2)))
 					mask |= 0b00001110000000;
@@ -515,6 +551,12 @@ static void exi_write(unsigned index, uint32_t value)
 
 			EXI[chan][0] = (value & ~mask) | (EXI[chan][0] & mask2);
 			break;
+		#ifdef MMCE
+		case 3:
+			sniff_transfer(chan, value, EXI[chan][4]);
+			(*EXI)[index] = value;
+			break;
+		#endif
 		default:
 			(*EXI)[index] = value;
 	}

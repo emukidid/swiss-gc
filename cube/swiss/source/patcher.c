@@ -499,20 +499,19 @@ int install_code(int final)
 		switch (devices[DEVICE_CUR]->emulated()) {
 			case EMU_NONE:
 				break;
-			case EMU_READ:
-			case EMU_READ | EMU_READ_SPEED:
+			case EMU_READ | EMU_BUS_ARBITER:
 				patch     = mmce_bin;
 				patchSize = mmce_bin_size;
 				break;
-			case EMU_READ | EMU_AUDIO_STREAMING:
+			case EMU_READ | EMU_AUDIO_STREAMING | EMU_BUS_ARBITER:
 				patch     = mmce_dtk_bin;
 				patchSize = mmce_dtk_bin_size;
 				break;
-			case EMU_READ | EMU_MEMCARD:
+			case EMU_READ | EMU_MEMCARD | EMU_BUS_ARBITER:
 				patch     = mmce_card_bin;
 				patchSize = mmce_card_bin_size;
 				break;
-			case EMU_READ | EMU_ETHERNET | EMU_NO_PAUSING:
+			case EMU_READ | EMU_ETHERNET | EMU_BUS_ARBITER | EMU_NO_PAUSING:
 				if (!strcmp(bba_device_str, "ENC28J60")) {
 					patch     = mmce_enc28j60_eth_bin;
 					patchSize = mmce_enc28j60_eth_bin_size;
@@ -5595,10 +5594,7 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 		u32 *SetInterruptMask = Calc_ProperAddress(data, dataType, i * sizeof(u32));
 		
 		if (SetInterruptMask) {
-			// MMCE: the patch owns the device's EXI interrupt, keep the game from masking it
-			if ((devices[DEVICE_CUR]->emulated() & (EMU_MEMCARD | EMU_ETHERNET | EMU_BUS_ARBITER)) ||
-				((devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) &&
-				  devices[DEVICE_CUR]->emulated())) {
+			if (devices[DEVICE_CUR]->emulated() & (EMU_MEMCARD | EMU_ETHERNET | EMU_BUS_ARBITER)) {
 				switch (j) {
 					case 0:
 					case 1:
@@ -6474,21 +6470,6 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 					case 7:
 						data[i + 24] = 0x8003002C;	// lwz		r0, 44 (r3)
 						data[i + 25] = 0x7C00E040;	// cmplw	r0, r28
-						break;
-				}
-			}
-			// MMCE: the patch locks as device 3 in slot A, device 2 in slot B, let debug builds accept it
-			else if ((devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) &&
-				devices[DEVICE_CUR]->emulated()) {
-				switch (j) {
-					case 0:
-					case 1:
-						data[i + 26] = 0x281D0004;	// cmplwi	r29, 4
-						data[i + 27] = 0x41800018;	// blt		+6
-						break;
-					case 2:
-						data[i + 26] = 0x281C0004;	// cmplwi	r28, 4
-						data[i + 27] = 0x41800018;	// blt		+6
 						break;
 				}
 			}

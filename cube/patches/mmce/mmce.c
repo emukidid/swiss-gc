@@ -33,8 +33,8 @@
 #define BATCH_SIZE			(BATCH_SECTORS * SECTOR_SIZE)
 // Tail calls copy the function epilogue to each of them: too big for ETH
 #define NO_TAIL_CALLS		__attribute__((optimize("no-optimize-sibling-calls")))
-// Busy, program/erase completion or error
-#define CARD_IO_STATUS		0x9E
+// The game gives up on a memory card erase after 2 s
+#define CARD_TIMEOUT_MS		2000
 // Wait for each sector's DMA instead of taking its interrupt: smaller (ETH),
 // but the CPU waits with interrupts off while a sector transfers
 #ifndef POLL_DMA
@@ -43,14 +43,8 @@
 
 #define exi_cpr				(*(u8*)VAR_EXI_CPR)
 #define exi_channel			(*(u8*)VAR_EXI_SLOT & 0x3)
+#define exi_device			((*(u8*)VAR_EXI_SLOT & 0xC) >> 2)
 #define exi_regs			(*(vu32**)VAR_EXI_REGS)
-// The game's EXIDetach refuses while device 0 holds the lock, which leaves a card
-// probe that found it locked attached and the memory card looking absent. The
-// lock's device is only a tag (the patch selects through the registers), so
-// it is one the game never locks: EXI0 has the RTC/SRAM (1) and SP1 (2, e.g.
-// the BBA), EXI1 only the memory card. The patch waits for the lock without
-// joining its unlock queue, see start_request().
-#define exi_lock_device		(exi_channel ? EXI_DEVICE_2 : 3)
 #define tc_interrupt		(OS_INTERRUPT_EXI_0_TC + 3 * exi_channel)
 #define ready_interrupt		(OS_INTERRUPT_EXI_0_EXI + 3 * exi_channel)
 
@@ -66,8 +60,7 @@ typedef struct {
 // What the next INT means
 enum {
 	WAIT_SECTOR,	// The device is ready to transfer a sector
-	WAIT_WRITE_ACK,	// The device stored the written sector
-	WAIT_CARD		// The game's program/erase completed
+	WAIT_WRITE_ACK	// The device stored the written sector
 };
 
 static struct {
@@ -82,8 +75,9 @@ static struct {
 	uint32_t sector;
 	uint32_t offset;
 	uint32_t left;
-	bool locked;
 	bool bounce;
+	// The game's memory card erase/write ends with an INT that is the game's
+	bool card_busy;
 } mmce = {
 	.cached_sector = ~0
 };
@@ -108,12 +102,6 @@ static void exi_select()
 	exi_select_cpr(exi_cpr);
 }
 
-// Memory card commands, at memory card speed
-static void exi_selectcard()
-{
-	exi_select_cpr((exi_cpr & ~7) | EXI_SPEED_16MHZ);
-}
-
 static void exi_deselect()
 {
 	exi_regs[0] = (exi_regs[0] & 0x405) | 0x8;
@@ -126,14 +114,6 @@ static void exi_imm_write(u32 data, int len)
 	while (exi_regs[3] & 1);
 }
 
-static u32 exi_imm_read(int len)
-{
-	exi_regs[4] = ~0;
-	exi_regs[3] = ((len - 1) << 4) | (EXI_READ << 2) | 1;
-	while (exi_regs[3] & 1);
-	return exi_regs[4] >> ((4 - len) * 8);
-}
-
 // MMCE Functions
 static bool mmce_ready()
 {
@@ -143,19 +123,6 @@ static bool mmce_ready()
 static void mmce_clear_ready()
 {
 	exi_clear_interrupts(true, false, false);
-}
-
-
-// Native CARD releases EXI while a program or erase is pending. Its completion
-// shares INT with MMCE and belongs to the game. Not in exclusive mode, where
-// the device's memory card is off.
-static bool card_busy()
-{
-	exi_selectcard();
-	exi_imm_write(0x83000000, 2);
-	uint8_t status = exi_imm_read(1);
-	exi_deselect();
-	return (status & CARD_IO_STATUS) || mmce_ready();
 }
 
 static uint32_t block_length()
@@ -187,12 +154,6 @@ static void next_request()
 		start_request(NULL, NULL);
 }
 
-static void release_lock()
-{
-	mmce.locked = false;
-	EXIUnlock(exi_channel);
-}
-
 // Unlocking runs the game's queued EXI callbacks (its memory card library),
 // which must not run in the patch's interrupt handlers: finish from an alarm.
 static void finish_request(OSAlarm *alarm, OSContext *context)
@@ -203,7 +164,7 @@ static void finish_request(OSAlarm *alarm, OSContext *context)
 	// Keep the queue running while making room for the callback's continuation
 	mmce.active->callback = NULL;
 
-	release_lock();
+	EXIUnlock(exi_channel);
 	callback(buffer, length);
 	next_request();
 }
@@ -220,11 +181,10 @@ static void retry_request()
 }
 
 // Start over a while later, without the lock (released from an alarm, as in
-// finish_request()): the game's program/erase completed and its handler takes
-// the INT then, or the device is away.
+// finish_request()): the device is away.
 static void yield_lock(OSAlarm *alarm, OSContext *context)
 {
-	release_lock();
+	EXIUnlock(exi_channel);
 	retry_request();
 }
 
@@ -298,15 +258,11 @@ static void start_dma(mmce_request *req)
 }
 
 // The patch owns the device's interrupt only while it holds the EXI lock,
-// where the game keeps its own handler masked.
+// where the game keeps its own handler masked. It takes no lock while the
+// game's erase/write is pending, so the INT is the patch's.
 static void NO_TAIL_CALLS ready_interrupt_handler(OSInterrupt interrupt, OSContext *context)
 {
 	mask_interrupts(OS_INTERRUPTMASK(interrupt));
-	// The game's INT stays latched for its handler
-	if (mmce.wait == WAIT_CARD) {
-		yield();
-		return;
-	}
 	mmce_clear_ready();
 	if (WRITE && mmce.wait == WAIT_WRITE_ACK)
 		complete_request();
@@ -392,26 +348,13 @@ static void NO_TAIL_CALLS start_request(OSAlarm *alarm, OSContext *context)
 	if (!req)
 		return;
 
-	// EXILock masks the game's device interrupt, so sample it first
-	bool native_card = !EXCLUSIVE && (exi_regs[0] & 0x1);
-	// Busy: try again a while later. The lock's unlock queue holds one
-	// callback per device and three in all: the patch stays out of it, so that
-	// it cannot crowd out the game's. A game's memory card library may hold
-	// the lock until its card unlock is done; 
-	if (!EXILock(exi_channel, exi_lock_device, NULL)) {
-		retry_request();
+	// The lock would mask the game's erase/write INT: mmce_card_command()
+	// starts over when the game is done
+	if (!EXCLUSIVE && mmce.card_busy)
 		return;
-	}
-	mmce.locked = true;
+	if (!EXILock(exi_channel, exi_device, (EXICallback)start_request))
+		return;
 
-	// Native card busy: its INT may be latched already, then it comes right
-	// away. A device away reads busy too: its INT when it is back ends the
-	// wait.
-	if (native_card && card_busy()) {
-		mmce.wait = WAIT_CARD;
-		wait_ready();
-		return;
-	}
 	// The removal latch blocks selects. A game that listens for it takes it
 	// (send_request() then finds the device away).
 	exi_clear_interrupts(true, false, !(exi_regs[0] & 0x400));
@@ -435,7 +378,6 @@ bool do_read_write_async(void *buffer, uint32_t length, uint32_t offset, uint64_
 	offset %= SECTOR_SIZE;
 	length = MIN(length, BATCH_SIZE - offset);
 
-	unsigned level = disable_interrupts();
 	for (int i = 0; i < QUEUE_SIZE; i++) {
 		mmce_request *req = &mmce.queue[i];
 		if (!req->callback) {
@@ -444,26 +386,43 @@ bool do_read_write_async(void *buffer, uint32_t length, uint32_t offset, uint64_
 				mmce.active = req;
 				start_request(NULL, NULL);
 			}
-			restore_interrupts(level);
 			return true;
 		}
 	}
-	restore_interrupts(level);
 	return false;
 }
 
-void reset_device(void)
+#if !EXCLUSIVE
+static void card_timeout(OSAlarm *alarm, OSContext *context)
 {
-	OSCancelAlarm(&mmce.alarm);
-	mask_interrupts(OS_INTERRUPTMASK(ready_interrupt) | (POLL_DMA ? 0 : OS_INTERRUPTMASK(tc_interrupt)));
-	mmce.active = NULL;
-	if (CACHE)
-		mmce.cached_sector = ~0;
-	for (int i = 0; i < QUEUE_SIZE; i++)
-		mmce.queue[i].callback = NULL;
-	// Its INT and DMA are the patch's only during a request
-	if (mmce.locked) {
-		exi_clear_interrupts(true, true, false);
-		release_lock();
+	mmce.card_busy = false;
+	start_request(NULL, NULL);
+}
+
+// The EXI emulation passes the command of each memory card transfer the game
+// starts. An erase or write completes with an INT for the game's handler,
+// which then clears the card's status. Until then the patch takes no lock: it
+// would mask that INT.
+void mmce_card_command(uint8_t command)
+{
+	switch (command) {
+		case 0xF1:
+		case 0xF2:
+		case 0xF4:
+			mmce.card_busy = true;
+			// In case the INT never comes
+			OSCancelAlarm(&mmce.alarm);
+			OSSetAlarm(&mmce.alarm, OSMillisecondsToTicks(CARD_TIMEOUT_MS), card_timeout);
+			break;
+		case 0x89:
+			if (mmce.card_busy) {
+				OSCancelAlarm(&mmce.alarm);
+				mmce.card_busy = false;
+				// The game holds the lock: queue for it
+				if (mmce.active)
+					EXILock(exi_channel, exi_device, (EXICallback)start_request);
+			}
+			break;
 	}
 }
+#endif
