@@ -539,8 +539,7 @@ u32 deviceHandler_FAT_emulated_ata() {
 		return EMU_READ | EMU_BUS_ARBITER;
 }
 
-// No read speed emulation (does not fit). The emulated memory card puts the
-// device in exclusive mode, see mmce_set_game_access_mode()
+// No read speed emulation (does not fit).
 u32 deviceHandler_FAT_emulated_mmce() {
 	if ((swissSettings.emulateAudioStream == 1 && swissSettings.audioStreaming) ||
 		swissSettings.emulateAudioStream > 1)
@@ -553,22 +552,6 @@ u32 deviceHandler_FAT_emulated_mmce() {
 		return EMU_READ;
 }
 
-// The game gets the SD card in exclusive (read-write) mode only for the
-// emulated memory card, whose saves the patch writes there. Otherwise it
-// stays read-only, which keeps the device's own memory card available.
-void mmce_set_game_access_mode(DEVICEHANDLER_INTERFACE *device) {
-	s32 chan;
-	s32 ret;
-
-	if (device != &__device_mcp_a && device != &__device_mcp_b)
-		return;
-	if (!getExiDeviceByLocation(device->location, &chan, NULL))
-		return;
-	// Its driver let go of the channel: probe again before using it
-	while ((ret = MMCE_ProbeEx(chan)) == MMCE_RESULT_BUSY);
-	if (ret == MMCE_RESULT_READY)
-		MMCE_SetAccessMode(chan, (device->emulated() & EMU_MEMCARD) ? MMCE_MODE_READWRITE : MMCE_MODE_READONLY);
-}
 
 char* deviceHandler_FAT_status(file_handle* file) {
 	switch(file->status) {

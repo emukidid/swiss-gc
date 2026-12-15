@@ -397,8 +397,7 @@ static void NO_TAIL_CALLS start_request(OSAlarm *alarm, OSContext *context)
 	// Busy: try again a while later. The lock's unlock queue holds one
 	// callback per device and three in all: the patch stays out of it, so that
 	// it cannot crowd out the game's. A game's memory card library may hold
-	// the lock until its card unlock is done; Swiss unlocks the device's card
-	// before the game starts (mmce_set_game_access_mode()).
+	// the lock until its card unlock is done; 
 	if (!EXILock(exi_channel, exi_lock_device, NULL)) {
 		retry_request();
 		return;
