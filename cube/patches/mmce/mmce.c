@@ -46,9 +46,11 @@
 #define exi_regs			(*(vu32**)VAR_EXI_REGS)
 // The game's EXIDetach refuses while device 0 holds the lock, which leaves a card
 // probe that found it locked attached and the memory card looking absent. The
-// lock's unlock queue has one waiter per device: device 1 (RTC/SRAM) never
-// queues one, device 2 does (EXIGetID of SP1).
-#define exi_lock_device		EXI_DEVICE_1
+// lock's device is only a tag (the patch selects through the registers), so
+// it is one the game never locks: EXI0 has the RTC/SRAM (1) and SP1 (2, e.g.
+// the BBA), EXI1 only the memory card. The patch waits for the lock without
+// joining its unlock queue, see start_request().
+#define exi_lock_device		(exi_channel ? EXI_DEVICE_2 : 3)
 #define tc_interrupt		(OS_INTERRUPT_EXI_0_TC + 3 * exi_channel)
 #define ready_interrupt		(OS_INTERRUPT_EXI_0_EXI + 3 * exi_channel)
 
@@ -211,13 +213,19 @@ static void complete_request()
 	OSSetAlarm(&mmce.alarm, 0, finish_request);
 }
 
+// Start over a while later
+static void retry_request()
+{
+	OSSetAlarm(&mmce.alarm, OSMillisecondsToTicks(1), start_request);
+}
+
 // Start over a while later, without the lock (released from an alarm, as in
 // finish_request()): the game's program/erase completed and its handler takes
 // the INT then, or the device is away.
 static void yield_lock(OSAlarm *alarm, OSContext *context)
 {
 	release_lock();
-	OSSetAlarm(&mmce.alarm, OSMillisecondsToTicks(1), start_request);
+	retry_request();
 }
 
 static void yield()
@@ -386,11 +394,15 @@ static void NO_TAIL_CALLS start_request(OSAlarm *alarm, OSContext *context)
 
 	// EXILock masks the game's device interrupt, so sample it first
 	bool native_card = !EXCLUSIVE && (exi_regs[0] & 0x1);
-	// Busy: called again from the holder's EXIUnlock. A game's memory card
-	// library may hold the lock until its card unlock is done; Swiss unlocks
-	// the device's card before the game starts (mmce_set_game_access_mode()).
-	if (!EXILock(exi_channel, exi_lock_device, (EXICallback)(void (*)(void))start_request))
+	// Busy: try again a while later. The lock's unlock queue holds one
+	// callback per device and three in all: the patch stays out of it, so that
+	// it cannot crowd out the game's. A game's memory card library may hold
+	// the lock until its card unlock is done; Swiss unlocks the device's card
+	// before the game starts (mmce_set_game_access_mode()).
+	if (!EXILock(exi_channel, exi_lock_device, NULL)) {
+		retry_request();
 		return;
+	}
 	mmce.locked = true;
 
 	// Native card busy: its INT may be latched already, then it comes right
