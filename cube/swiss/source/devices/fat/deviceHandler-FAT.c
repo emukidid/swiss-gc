@@ -24,6 +24,7 @@
 #include "dvd.h"
 
 #define IS_SDCARD(file) (file->name[0] == 's' && file->name[1] == 'd')
+#define IS_MMCE(file) (file->name[0] == 'm' && file->name[1] == 'c')
 int GET_SLOT(file_handle* file) {
 	if(IS_SDCARD(file)) {
 		return file->name[2] - 'a';
@@ -308,6 +309,16 @@ s32 deviceHandler_FAT_setupFile(file_handle* file, file_handle* file2, Executabl
 			*(vu8*)VAR_SD_SHIFT = sdgecko_getAddressingType(exi_channel) ? 0:9;
 			// Copy the actual freq
 			*(vu8*)VAR_EXI_CPR = (exi_channel << 6) | ((1 << exi_device) << 3) | sdgecko_getSpeed(exi_channel);
+		}
+		else if(IS_MMCE(file)) {
+			// Copy the actual freq
+			*(vu8*)VAR_EXI_CPR = (exi_channel << 6) | ((1 << exi_device) << 3) | EXI_SPEED32MHZ;
+			if(!(devices[DEVICE_CUR]->emulated() & EMU_MEMCARD)) {
+				// The game keeps using its memory card in this slot
+				*(vu8*)VAR_EXI_CPR |= EXI_CHANNEL_MAX << 6;
+				// Its EXIDetach would fail while locked as device 0
+				exi_device = EXI_DEVICE_1;
+			}
 		}
 		else {
 			// Is the HDD in use a 48 bit LBA supported HDD?

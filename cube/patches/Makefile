@@ -903,7 +903,6 @@ flippy.eth.bin:
 	@$(BIN2S) -H $(DEST)/flippy_w6300_eth_bin.h flippy-w6300.eth.bin > $(DEST)/flippy-w6300.eth.bin.s
 	@rm -f *.bin *.elf *.o
 
-
 mmce.bin:
 	@echo Building MMCE Patch ...
 	@$(CC) -Os $(OPTS) -c base/base.S
@@ -974,7 +973,7 @@ mmce.eth.bin:
 	@$(CC) -Os $(OPTS) -c base/interrupt.c -DIRQ_MASK=0b00000000011011011000000001000000
 	@$(CC) -Os $(OPTS) -c base/ipl.c
 	@$(CC) -Os $(OPTS) -c base/blockdevice.c -DASYNC_READ
-	@$(CC) -Os $(OPTS) -c mmce/mmce.c -DQUEUE_SIZE=1 -DWRITE=0 -DCACHE=0 -DBATCH_SECTORS=1 -DPOLL_DMA=1
+	@$(CC) -Os $(OPTS) -c mmce/mmce.c -DWRITE=0
 	@$(CC) -Os $(OPTS) -c bba/enc28j60.c
 	@$(CC) -Os $(OPTS) -c bba/w5500.c
 	@$(CC) -Os $(OPTS) -c bba/w6100.c
