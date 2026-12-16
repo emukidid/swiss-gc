@@ -189,7 +189,10 @@ static void retry_request()
 static void yield_lock(OSAlarm *alarm, OSContext *context)
 {
 	EXIUnlock(exi_channel);
-	retry_request();
+	// Unless unlocking let the game start an erase/write: mmce_card_command()
+	// has set the alarm then and starts over
+	if (!mmce.card_busy)
+		retry_request();
 }
 
 static void yield()
