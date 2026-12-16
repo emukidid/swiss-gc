@@ -493,13 +493,12 @@ int install_code(int final)
 				return ENOSYS;
 		}
 		print_debug("Installing Patch for FlippyDrive\n");
-	} 
+	}
 	// MMCE
 	else if(devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) {
 		switch (devices[DEVICE_CUR]->emulated()) {
-			case EMU_NONE:
-				break;
 			case EMU_READ | EMU_BUS_ARBITER:
+			case EMU_READ | EMU_READ_SPEED | EMU_BUS_ARBITER:
 				patch     = mmce_bin;
 				patchSize = mmce_bin_size;
 				break;
@@ -525,10 +524,10 @@ int install_code(int final)
 					patch     = mmce_w6300_eth_bin;
 					patchSize = mmce_w6300_eth_bin_size;
 				} else
-					return 0;
+					return ENODEV;
 				break;
 			default:
-				return 0;
+				return ENOSYS;
 		}
 		print_debug("Installing Patch for MMCE\n");
 	}

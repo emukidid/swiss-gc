@@ -908,15 +908,18 @@ mmce.bin:
 	@$(CC) -Os $(OPTS) -c base/base.S
 	@$(CC) -Os $(OPTS) -c base/emulator.c -DASYNC_READ -DMMCE
 	@$(CC) -Os $(OPTS) -c base/emulator_dvd.c -DREAD_SPEED_TIER=2
+	@$(CC) -Os $(OPTS) -c base/DVDMath.c
 	@$(CC) -Os $(OPTS) -c base/frag.c
 	@$(CC) -Os $(OPTS) -c base/interrupt.c -DIRQ_MASK=0b00000000011011000000000000000000
 	@$(CC) -Os $(OPTS) -c base/ipl.c
-	@$(CC) -Os $(OPTS) -c base/blockdevice.c -DASYNC_READ
+	@$(CC) -Os $(OPTS) -c base/blockdevice.c -DASYNC_READ -DDVD_MATH
 	@$(CC) -Os $(OPTS) -c mmce/mmce.c -DWRITE=0
 	@$(CC) -Os $(OPTS) -c usbgecko/uart.c
 	@$(CC) -Os $(OPTS) -c base/dolphin/os.c
 	@$(CC) -Os $(OPTS) -c base/memcpy.S
-	@$(CC) -Os $(OPTS) -o mmce.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_dvd.o frag.o interrupt.o ipl.o blockdevice.o mmce.o uart.o os.o memcpy.o
+	@$(CC) -Os $(OPTS) -c base/floor.S
+	@$(CC) -Os $(OPTS) -c base/sqrt.S
+	@$(CC) -Os $(OPTS) -o mmce.elf -T base/base.ld -T base/common.ld -T base/dolphin/os.ld base.o emulator.o emulator_dvd.o DVDMath.o frag.o interrupt.o ipl.o blockdevice.o mmce.o uart.o os.o memcpy.o floor.o sqrt.o
 	@mkdir -p $(DISASM)
 	@$(OBJDUMP) -D mmce.elf > $(DISASM)/mmce.txt
 	@$(OBJCOPY) -O binary --set-section-flags .bss.*=alloc,load,contents mmce.elf mmce.bin
