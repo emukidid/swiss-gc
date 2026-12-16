@@ -313,7 +313,12 @@ s32 deviceHandler_FAT_setupFile(file_handle* file, file_handle* file2, Executabl
 		else if(IS_MMCE(file)) {
 			// Copy the actual freq
 			*(vu8*)VAR_EXI_CPR = (exi_channel << 6) | ((1 << exi_device) << 3) | EXI_SPEED32MHZ;
-			if(!(devices[DEVICE_CUR]->emulated() & EMU_MEMCARD)) {
+			if(devices[DEVICE_CUR]->emulated() & EMU_MEMCARD) {
+				// Stay in read-write mode
+				devices[DEVICE_CUR]->quirks |=  QUIRK_NO_DEINIT;
+			}
+			else {
+				devices[DEVICE_CUR]->quirks &= ~QUIRK_NO_DEINIT;
 				// The game keeps using its memory card in this slot
 				*(vu8*)VAR_EXI_CPR |= EXI_CHANNEL_MAX << 6;
 				// Its EXIDetach would fail while locked as device 0
