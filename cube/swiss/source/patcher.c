@@ -1499,6 +1499,8 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 		{  236,  71, 12, 28,  22,  21, NULL, 0, "EXIGetID" },
 		{ 1087, 280, 44, 83, 140, 139, NULL, 0, "EXIGetID" }	// SN Systems ProDG
 	};
+	FuncPattern __CARDMountCallbackSig = 
+		{ 66, 17, 8, 5, 14, 5, NULL, 0, "__CARDMountCallback" };
 	FuncPattern __DVDInterruptHandlerSigs[10] = {
 		{ 157, 49, 21,  9, 18, 12, NULL, 0, "__DVDInterruptHandlerD" },
 		{ 161, 50, 22,  8, 18, 12, NULL, 0, "__DVDInterruptHandlerD" },
@@ -4118,6 +4120,14 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 			}
 		}
 		
+		if (compare_pattern(&fp, &__CARDMountCallbackSig)) {
+			if (data[i + 30] == 0x7F83E378 &&
+				data[i + 39] == 0x7F83E378 &&
+				branchResolve(data, dataType, i + 31) != 0 &&
+				branchResolve(data, dataType, i + 31) == branchResolve(data, dataType, i + 40))
+				__CARDMountCallbackSig.offsetFoundAt = i;
+		}
+		
 		for (j = 0; j < countof(__DVDInterruptHandlerSigs); j++) {
 			if (compare_pattern(&fp, &__DVDInterruptHandlerSigs[j])) {
 				switch (j) {
@@ -6470,6 +6480,20 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 						data[i + 24] = 0x8003002C;	// lwz		r0, 44 (r3)
 						data[i + 25] = 0x7C00E040;	// cmplw	r0, r28
 						break;
+				}
+				if ((k = __CARDMountCallbackSig.offsetFoundAt)) {
+					u32 *__CARDMountCallback = Calc_ProperAddress(data, dataType, k * sizeof(u32));
+					
+					// Early SDKs wait for the lock without taking it.
+					if (__CARDMountCallback) {
+						data[k + 40] = 0x38800000;	// li		r4, 0
+						data[k + 41] = 0x38A00000;	// li		r5, 0
+						data[k + 42] = branchAndLink(EXILock, __CARDMountCallback + 42);
+						data[k + 43] = branch(__CARDMountCallback + 30, __CARDMountCallback + 43);
+						
+						print_debug("Found:[%s] @ %08X\n", __CARDMountCallbackSig.Name, __CARDMountCallback);
+						patched++;
+					}
 				}
 			}
 			if ((k = SystemCallVectorSig.offsetFoundAt))
