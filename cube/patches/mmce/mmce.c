@@ -6,6 +6,7 @@
 #include "dolphin/os.h"
 #include "frag.h"
 #include "interrupt.h"
+#include "mmce.h"
 
 // MMCE block access: 0x8B 0x20 starts a read of N sectors, the device raises
 // INT for each ready sector, 0x8B 0x21 0x00 then clocks it out. Memory card
@@ -80,6 +81,8 @@ static struct {
 	uint32_t offset;
 	uint32_t left;
 	bool bounce;
+	// The game selected its memory card: the next transfer is a command
+	bool card_selected;
 	// The game's memory card erase/write ends with an INT that is the game's
 	bool card_busy;
 } mmce = {
@@ -119,11 +122,6 @@ static void exi_imm_write(u32 data, int len)
 }
 
 // MMCE Functions
-static bool mmce_ready()
-{
-	return exi_regs[0] & 0x2;
-}
-
 static void mmce_clear_ready()
 {
 	exi_clear_interrupts(true, false, false);
@@ -406,11 +404,10 @@ static void card_timeout(OSAlarm *alarm, OSContext *context)
 	start_request(NULL, NULL);
 }
 
-// The EXI emulation passes the command of each memory card transfer the game
-// starts. An erase or write completes with an INT for the game's handler,
-// which then clears the card's status. Until then the patch takes no lock: it
-// would mask that INT.
-void mmce_card_command(uint8_t command)
+// The game's memory card commands. An erase or write completes with an INT for
+// the game's handler, which then clears the card's status. Until then the patch
+// takes no lock: it would mask that INT.
+static void card_command(uint8_t command)
 {
 	switch (command) {
 		case 0xF1:
@@ -430,6 +427,22 @@ void mmce_card_command(uint8_t command)
 					EXILock(exi_channel, LOCK_DEVICE, (EXICallback)start_request);
 			}
 			break;
+	}
+}
+
+void mmce_sniff_select(unsigned chan, unsigned devices)
+{
+	if (chan == exi_channel && (devices & exi_cpr >> 3))
+		mmce.card_selected = true;
+}
+
+void mmce_sniff_transfer(unsigned chan, uint32_t cr, uint32_t data)
+{
+	if (chan == exi_channel && mmce.card_selected && (cr & 0b000001)) {
+		mmce.card_selected = false;
+		// Immediate write: the command is its first byte
+		if ((cr & 0b001110) == (EXI_WRITE << 2))
+			card_command(data >> 24);
 	}
 }
 #endif

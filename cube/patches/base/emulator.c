@@ -33,6 +33,7 @@
 #include "fifo.h"
 #include "frag.h"
 #include "interrupt.h"
+#include "mmce/mmce.h"
 #include "PowerPC.h"
 
 static struct {
@@ -52,29 +53,6 @@ static void pi_update_interrupts(void)
 	else
 		PI[0] = 1;
 }
-
-#ifdef MMCE
-void mmce_card_command(uint8_t command);
-
-// The MMCE is also the game's memory card: the first transfer after the game
-// selects it carries a memory card command, see mmce_card_command()
-static bool card_command;
-
-static void sniff_select(unsigned chan, unsigned dev, unsigned dev2)
-{
-	if (chan == *VAR_EXI_CPR >> 6 && (~dev & dev2 & *VAR_EXI_CPR >> 3))
-		card_command = true;
-}
-
-static void sniff_transfer(unsigned chan, uint32_t cr, uint32_t data)
-{
-	if (chan == *VAR_EXI_CPR >> 6 && card_command && (cr & 0b000001)) {
-		card_command = false;
-		if ((cr & 0b001110) == (EXI_WRITE << 2))
-			mmce_card_command(data >> 24);
-	}
-}
-#endif
 
 #ifdef CARD_EMULATOR
 static struct {
@@ -416,7 +394,7 @@ static void exi_write(unsigned index, uint32_t value)
 
 			dev2 = (exi.reg[chan].cpr >> 7) & 0b111;
 			#ifdef MMCE
-			sniff_select(chan, dev, dev2);
+			mmce_sniff_select(chan, ~dev & dev2);
 			#endif
 
 			if (chan == EXI_CHANNEL_2)
@@ -472,7 +450,7 @@ static void exi_write(unsigned index, uint32_t value)
 					}
 				} else {
 					#ifdef MMCE
-					sniff_transfer(chan, exi.reg[chan].cr, exi.reg[chan].data);
+					mmce_sniff_transfer(chan, exi.reg[chan].cr, exi.reg[chan].data);
 					#endif
 					EXI[chan][1] = exi.reg[chan].mar;
 					EXI[chan][2] = exi.reg[chan].length;
@@ -531,7 +509,7 @@ static void exi_write(unsigned index, uint32_t value)
 
 			if (~dev & dev2) {
 				#ifdef MMCE
-				sniff_select(chan, dev, dev2);
+				mmce_sniff_select(chan, ~dev & dev2);
 				#else
 				if (chan == *VAR_EXI_CPR >> 6) {
 					if (dev2 & *VAR_EXI_CPR >> 3)
@@ -553,7 +531,7 @@ static void exi_write(unsigned index, uint32_t value)
 			break;
 		#ifdef MMCE
 		case 3:
-			sniff_transfer(chan, value, EXI[chan][4]);
+			mmce_sniff_transfer(chan, value, EXI[chan][4]);
 			(*EXI)[index] = value;
 			break;
 		#endif
