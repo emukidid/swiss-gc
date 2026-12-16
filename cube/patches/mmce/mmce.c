@@ -43,7 +43,11 @@
 
 #define exi_cpr				(*(u8*)VAR_EXI_CPR)
 #define exi_channel			(*(u8*)VAR_EXI_SLOT & 0x3)
-#define exi_device			((*(u8*)VAR_EXI_SLOT & 0xC) >> 2)
+// The lock covers the whole channel, its device only tells who holds it. Not 0:
+// the game's EXIDetach refuses while the channel is locked as device 0, so a
+// card probe (EXIGetID) that finds the lock taken would leave the slot attached,
+// and every later probe fails: no memory card. Below 3: debug SDKs assert that.
+#define LOCK_DEVICE			1
 #define exi_regs			(*(vu32**)VAR_EXI_REGS)
 #define tc_interrupt		(OS_INTERRUPT_EXI_0_TC + 3 * exi_channel)
 #define ready_interrupt		(OS_INTERRUPT_EXI_0_EXI + 3 * exi_channel)
@@ -352,7 +356,7 @@ static void NO_TAIL_CALLS start_request(OSAlarm *alarm, OSContext *context)
 	// starts over when the game is done
 	if (!EXCLUSIVE && mmce.card_busy)
 		return;
-	if (!EXILock(exi_channel, exi_device, (EXICallback)start_request))
+	if (!EXILock(exi_channel, LOCK_DEVICE, (EXICallback)start_request))
 		return;
 
 	// The removal latch blocks selects. A game that listens for it takes it
@@ -420,7 +424,7 @@ void mmce_card_command(uint8_t command)
 				mmce.card_busy = false;
 				// The game holds the lock: queue for it
 				if (mmce.active)
-					EXILock(exi_channel, exi_device, (EXICallback)start_request);
+					EXILock(exi_channel, LOCK_DEVICE, (EXICallback)start_request);
 			}
 			break;
 	}
