@@ -208,7 +208,7 @@ static void mmce_read_queued(void)
 	exi_imm_write((sector << 16) | count, 4);
 	exi_deselect();
 
-	if (exi_removed())
+	if (exi_removed()) // Card switch can potentially be in flight. if so, retry
 		mmce_set_alarm(0, mmce_retry_queued);
 	else
 		exi_wait_interrupt(OS_INTERRUPT_EXI_0_EXI, exi_interrupt_handler);
@@ -241,7 +241,7 @@ bool do_read_write_async(void *buffer, uint32_t length, uint32_t offset, uint64_
 	return false;
 }
 
-// The game's own memory card in this slot
+
 static void card_done(OSAlarm *alarm, OSContext *context)
 {
 	mmce.card_busy = false;
@@ -267,6 +267,7 @@ void mmce_sniff_transfer(unsigned chan, uint32_t data)
 		case 0xF4:
 			// Keep off the lock until its interrupt, which EXILock would mask
 			mmce.card_busy = true;
+			// If 0x89 is not received until the next 2 seconds call card_done as it might have been lost
 			mmce_set_alarm(OSSecondsToTicks(2), card_done);
 			break;
 		case 0x89:
