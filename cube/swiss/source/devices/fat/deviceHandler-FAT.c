@@ -24,6 +24,7 @@
 #include "dvd.h"
 
 #define IS_SDCARD(file) (file->name[0] == 's' && file->name[1] == 'd')
+#define IS_MMCE(file) (file->name[0] == 'm' && file->name[1] == 'c')
 int GET_SLOT(file_handle* file) {
 	if(IS_SDCARD(file)) {
 		return file->name[2] - 'a';
@@ -262,7 +263,7 @@ s32 deviceHandler_FAT_setupFile(file_handle* file, file_handle* file2, Executabl
 	
 	if(swissSettings.emulateMemoryCard) {
 		ensure_path(DEVICE_CUR, "swiss/saves", NULL, false);
-		if(devices[DEVICE_CUR] != &__device_sd_a && devices[DEVICE_CUR] != &__device_ata_a && devices[DEVICE_CUR] != &__device_ata_c) {
+		if(devices[DEVICE_CUR] != &__device_sd_a && devices[DEVICE_CUR] != &__device_ata_a && devices[DEVICE_CUR] != &__device_ata_c && devices[DEVICE_CUR] != &__device_mcp_a) {
 			memset(&patchFile, 0, sizeof(file_handle));
 			concatf_path(patchFile.name, devices[DEVICE_CUR]->initial->name, "swiss/saves/MemoryCardA.%s.raw", wodeRegionToString(GCMDisk.RegionCode));
 			
@@ -277,7 +278,7 @@ s32 deviceHandler_FAT_setupFile(file_handle* file, file_handle* file2, Executabl
 			devices[DEVICE_CUR]->closeFile(&patchFile);
 		}
 		
-		if(devices[DEVICE_CUR] != &__device_sd_b && devices[DEVICE_CUR] != &__device_ata_b) {
+		if(devices[DEVICE_CUR] != &__device_sd_b && devices[DEVICE_CUR] != &__device_ata_b && devices[DEVICE_CUR] != &__device_mcp_b) {
 			memset(&patchFile, 0, sizeof(file_handle));
 			concatf_path(patchFile.name, devices[DEVICE_CUR]->initial->name, "swiss/saves/MemoryCardB.%s.raw", wodeRegionToString(GCMDisk.RegionCode));
 			
@@ -308,6 +309,21 @@ s32 deviceHandler_FAT_setupFile(file_handle* file, file_handle* file2, Executabl
 			*(vu8*)VAR_SD_SHIFT = sdgecko_getAddressingType(exi_channel) ? 0:9;
 			// Copy the actual freq
 			*(vu8*)VAR_EXI_CPR = (exi_channel << 6) | ((1 << exi_device) << 3) | sdgecko_getSpeed(exi_channel);
+		}
+		else if(IS_MMCE(file)) {
+			// Copy the actual freq
+			*(vu8*)VAR_EXI_CPR = (exi_channel << 6) | ((1 << exi_device) << 3) | EXI_SPEED32MHZ;
+			if(devices[DEVICE_CUR]->emulated() & EMU_MEMCARD) {
+				// Stay in read-write mode
+				devices[DEVICE_CUR]->quirks |=  QUIRK_NO_DEINIT;
+			}
+			else {
+				devices[DEVICE_CUR]->quirks &= ~QUIRK_NO_DEINIT;
+				// The game keeps using its memory card in this slot
+				*(vu8*)VAR_EXI_CPR |= EXI_CHANNEL_MAX << 6;
+				// Its EXIDetach would fail while locked as device 0
+				exi_device = EXI_DEVICE_1;
+			}
 		}
 		else {
 			// Is the HDD in use a 48 bit LBA supported HDD?
@@ -824,7 +840,8 @@ DEVICEHANDLER_INTERFACE __device_mcp_a = {
 	.deviceName = "MMCE - Slot A",
 	.deviceDescription = "Supported File System(s): FAT16, FAT32, exFAT",
 	.deviceTexture = {TEX_SDSMALL, 59, 78, 64, 80},
-	.features = FEAT_READ|FEAT_WRITE|FEAT_BOOT_DEVICE|FEAT_CONFIG_DEVICE|FEAT_AUTOLOAD_DOL|FEAT_THREAD_SAFE,
+	.features = FEAT_READ|FEAT_WRITE|FEAT_BOOT_GCM|FEAT_BOOT_DEVICE|FEAT_CONFIG_DEVICE|FEAT_AUTOLOAD_DOL|FEAT_THREAD_SAFE|FEAT_HYPERVISOR|FEAT_PATCHES|FEAT_AUDIO_STREAMING,
+	.emulable = EMU_READ|EMU_READ_SPEED|EMU_AUDIO_STREAMING|EMU_MEMCARD,
 	.location = LOC_MEMCARD_SLOT_A,
 	.initial = &initial_MCP_A,
 	.test = deviceHandler_FAT_test_mcp_a,
@@ -842,6 +859,8 @@ DEVICEHANDLER_INTERFACE __device_mcp_a = {
 	.hideFile = deviceHandler_FAT_hideFile,
 	.deinit = deviceHandler_FAT_deinit,
 	.status = deviceHandler_FAT_status,
+	.emulated = deviceHandler_FAT_emulated_sd,
+	.setupFile = deviceHandler_FAT_setupFile,
 };
 
 DEVICEHANDLER_INTERFACE __device_mcp_b = {
@@ -850,7 +869,8 @@ DEVICEHANDLER_INTERFACE __device_mcp_b = {
 	.deviceName = "MMCE - Slot B",
 	.deviceDescription = "Supported File System(s): FAT16, FAT32, exFAT",
 	.deviceTexture = {TEX_SDSMALL, 59, 78, 64, 80},
-	.features = FEAT_READ|FEAT_WRITE|FEAT_BOOT_DEVICE|FEAT_CONFIG_DEVICE|FEAT_AUTOLOAD_DOL|FEAT_THREAD_SAFE,
+	.features = FEAT_READ|FEAT_WRITE|FEAT_BOOT_GCM|FEAT_BOOT_DEVICE|FEAT_CONFIG_DEVICE|FEAT_AUTOLOAD_DOL|FEAT_THREAD_SAFE|FEAT_HYPERVISOR|FEAT_PATCHES|FEAT_AUDIO_STREAMING,
+	.emulable = EMU_READ|EMU_READ_SPEED|EMU_AUDIO_STREAMING|EMU_MEMCARD,
 	.location = LOC_MEMCARD_SLOT_B,
 	.initial = &initial_MCP_B,
 	.test = deviceHandler_FAT_test_mcp_b,
@@ -868,6 +888,8 @@ DEVICEHANDLER_INTERFACE __device_mcp_b = {
 	.hideFile = deviceHandler_FAT_hideFile,
 	.deinit = deviceHandler_FAT_deinit,
 	.status = deviceHandler_FAT_status,
+	.emulated = deviceHandler_FAT_emulated_sd,
+	.setupFile = deviceHandler_FAT_setupFile,
 };
 
 DEVICEHANDLER_INTERFACE __device_mcp_c = {
