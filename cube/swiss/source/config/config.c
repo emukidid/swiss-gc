@@ -544,10 +544,10 @@ void config_parse_global(char *configData) {
 				
 				// Swiss settings
 				else if(!strcmp("SD/IDE-EXI Speed", name) || !strcmp("SD/IDE Speed", name)) {
-					swissSettings.exiSpeed = !strcmp("32MHz", value) ? EXI_SPEED32MHZ : EXI_SPEED16MHZ;
+					swissSettings.exiSpeed = !strcmp("16MHz", value) ? EXI_SPEED16MHZ : EXI_SPEED32MHZ;
 				}
 				else if(!strcmp("WIZnet W5500 Speed", name)) {
-					swissSettings.w5500Speed = !strcmp("32MHz", value) ? EXI_SPEED32MHZ : EXI_SPEED16MHZ;
+					swissSettings.w5500Speed = !strcmp("16MHz", value) ? EXI_SPEED16MHZ : EXI_SPEED32MHZ;
 				}
 				else if(!strcmp("System Boot Mode", name)) {
 					swissSettings.sramBoot = !strcmp("Production", value) ? SYS_BOOT_PRODUCTION : SYS_BOOT_DEVELOPMENT;
