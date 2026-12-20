@@ -2119,7 +2119,7 @@ void load_game() {
 		msgBox = DrawRepublish(msgBox, DrawMessageBox(D_WARN, "Device does not support audio streaming.\nThis may impact playability."));
 		sleep(5);
 	}
-	if(swissSettings.exiSpeed == EXI_SPEED32MHZ && (devices[DEVICE_CUR]->quirks & QUIRK_EXI_SPEED)) {
+	if(devices[DEVICE_CUR]->quirks & QUIRK_EXI_SPEED) {
 		msgBox = DrawRepublish(msgBox, DrawMessageBox(D_WARN, "Device is operating in a degraded state.\nThis may impact playability."));
 		sleep(5);
 	}

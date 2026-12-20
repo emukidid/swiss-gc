@@ -320,7 +320,7 @@ char* getAutoLoadDeviceName(SwissSettings *settings) {
 }
 
 char* getGameVideoModeString(int gameVMode) {
-	return gameVMode <= 0 ? getScanMode() == VI_PROGRESSIVE ? "Auto (Progressive)" : "Auto (Interlaced)" : gameVModeStr[gameVMode];
+	return gameVMode <= 0 ? getScanMode() == VI_PROGRESSIVE ? "Progressive (Auto)" : "Interlaced (Auto)" : gameVModeStr[gameVMode];
 }
 
 char* get_tooltip(int page_num, int option) {
@@ -385,10 +385,10 @@ void drawSettingEntryNumeric(uiDrawObj_t* page, int *y, char *label, int num, bo
 uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfig) {
 	uiDrawObj_t* page = DrawEmptyBox(20,60, getVideoMode()->fbWidth-20, 460);
 	char sramHOffsetStr[8];
-	char uiVModeStr[21];
-	char appsVModeStr[21];
-	char exiSpeedStr[15];
-	char w5500SpeedStr[15];
+	char uiVModeStr[20];
+	char appsVModeStr[20];
+	char exiSpeedStr[22];
+	char w5500SpeedStr[22];
 	char sramTemperatureStr[8];
 	char bbaNetmaskStr[8];
 	char forceVOffsetStr[8];
@@ -463,9 +463,9 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 			drawSettingEntryDateTime(page, &page_y_ofs, "System Time:", "%T", option == SET_SYS_TIME, true);
 			drawSettingEntryString(page, &page_y_ofs, "System Time Zone:", swissSettings.timeZone, option == SET_SYS_TIMEZONE, true);
 			drawSettingEntryString(page, &page_y_ofs, "Configuration Device:", getConfigDeviceName(&swissSettings), option == SET_CONFIG_DEV, true);
-			sprintf(uiVModeStr, "%s%s", getVideoModeString(getVideoModeFromSwissSetting(swissSettings.uiVMode)), swissSettings.uiVMode == 0 ? " (Auto) " : "");
+			sprintf(uiVModeStr, "%s %s", getVideoModeString(getVideoModeFromSwissSetting(swissSettings.uiVMode)), swissSettings.uiVMode == 0 ? "(Auto)" : "");
 			drawSettingEntryString(page, &page_y_ofs, "Swiss Video Mode:", uiVModeStr, option == SET_SWISS_VIDEOMODE, true);
-			sprintf(appsVModeStr, "%s%s", getVideoModeString(getVideoModeFromSwissSetting(swissSettings.appsVMode ? : swissSettings.uiVMode)), swissSettings.appsVMode == 0 ? " (Auto) " : "");
+			sprintf(appsVModeStr, "%s %s", getVideoModeString(getVideoModeFromSwissSetting(swissSettings.appsVMode ? : swissSettings.uiVMode)), swissSettings.appsVMode == 0 ? "(Auto)" : "");
 			drawSettingEntryString(page, &page_y_ofs, "Apps Video Mode:", appsVModeStr, option == SET_APPS_VIDEOMODE, true);
 		} else {
 			drawSettingEntryBoolean(page, &page_y_ofs, "RetroTINK-4K HDMI Input:", swissSettings.rt4kOptim, option == SET_RT4K_OPTIM, rt4kEnable);
@@ -482,9 +482,9 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 		drawSettingEntryBoolean(page, &page_y_ofs, "Init DVD Drive at startup:", swissSettings.initDVDDriveAtStart, option == SET_INIT_DRIVE, dvdEnable);
 		drawSettingEntryBoolean(page, &page_y_ofs, "Stop DVD Drive motor:", swissSettings.stopMotor, option == SET_STOP_MOTOR, dvdEnable);
 		drawSettingEntryString(page, &page_y_ofs, "Configure Audio Buffer:", configAudioBufferStr[swissSettings.configAudioBuffer], option == SET_AUDIO_BUFFER, dvdEnable);
-		sprintf(exiSpeedStr, "%.3g MHz", exiSpeeds[swissSettings.exiSpeed]);
+		sprintf(exiSpeedStr, "%.3g MHz %s", exiSpeeds[swissSettings.exiSpeed], swissSettings.exiSpeed > EXI_SPEED16MHZ ? "(Auto)" : "");
 		drawSettingEntryString(page, &page_y_ofs, "SD/IDE-EXI Speed:", exiSpeedStr, option == SET_EXI_SPEED, true);
-		sprintf(w5500SpeedStr, "%.3g MHz", exiSpeeds[swissSettings.w5500Speed]);
+		sprintf(w5500SpeedStr, "%.3g MHz %s", exiSpeeds[swissSettings.w5500Speed], swissSettings.w5500Speed > EXI_SPEED16MHZ ? "(Auto)" : "");
 		drawSettingEntryString(page, &page_y_ofs, "WIZnet W5500 Speed:", w5500SpeedStr, option == SET_W5500_SPEED, true);
 		drawSettingEntryString(page, &page_y_ofs, "AVE Compatibility:", aveCompatStr[swissSettings.aveCompat], option == SET_AVE_COMPAT, true);
 		drawSettingEntryString(page, &page_y_ofs, "Force DTV Status:", forceDTVStatusStr[swissSettings.forceDTVStatus], option == SET_FORCE_DTVSTATUS, dtvEnable);

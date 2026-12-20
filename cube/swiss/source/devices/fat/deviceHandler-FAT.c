@@ -347,7 +347,7 @@ s32 deviceHandler_FAT_init(file_handle* file) {
 		else
 			file->device->quirks &= ~QUIRK_EXI_NO_DMA;
 		
-		if(sdgecko_getSpeed(slot) != EXI_SPEED32MHZ)
+		if(sdgecko_getSpeed(slot) != swissSettings.exiSpeed)
 			file->device->quirks |=  QUIRK_EXI_SPEED;
 		else
 			file->device->quirks &= ~QUIRK_EXI_SPEED;
