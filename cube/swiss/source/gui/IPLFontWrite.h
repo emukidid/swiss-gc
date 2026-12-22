@@ -13,6 +13,12 @@
 #include "input.h"
 
 #define wait_press_A() ({while((padsButtonsHeld() & BUTTON_A)){VIDEO_WaitVSync();} while(!(padsButtonsHeld() & BUTTON_A)){VIDEO_WaitVSync();}})
+#define wait_press_AB() ({ \
+	u32 btns; \
+	while(((btns=padsButtonsHeld()) & (BUTTON_A|BUTTON_B))){VIDEO_WaitVSync();} \
+	while(!((btns=padsButtonsHeld()) & (BUTTON_A|BUTTON_B))){VIDEO_WaitVSync();} \
+	!(btns & BUTTON_B); \
+})
 
 #define ALIGN_LEFT 0
 #define ALIGN_CENTER 1

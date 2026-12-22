@@ -207,6 +207,16 @@ enum enableUSBGecko
 	USBGECKO_MAX
 };
 
+enum sramSound
+{
+	MONO_SOUND=0,
+	STEREO_SOUND,
+	SURROUND_SOUND,
+	DPL2_SOUND,
+	DTS_SOUND,
+	SRAM_SOUND_MAX
+};
+
 enum aveCompat
 {
 	AVE_N_DOL_COMPAT=0,

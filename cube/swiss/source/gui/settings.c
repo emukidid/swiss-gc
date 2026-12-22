@@ -692,6 +692,13 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 					swissSettings.sramSound += direction;
 					swissSettings.sramSound = (swissSettings.sramSound + 4) % 4;
 				}
+				if(swissSettings.sramSound == DTS_SOUND) {
+					uiDrawObj_t *msgBox = DrawPublish(DrawMessageBox(D_WARN, "DTS Digital Surround should only be used\nwith compatible sound systems.\nSpeaker and/or hearing damage may occur."));
+					if(!wait_press_AB()) {
+						settings_toggle(page, option, direction, gameConfig);
+					}
+					DrawDispose(msgBox);
+				}
 			break;
 			case SET_SYS_VIDEO:
 				if(swissSettings.aveCompat != AVE_RVL_COMPAT) {

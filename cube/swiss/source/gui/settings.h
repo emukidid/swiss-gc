@@ -199,7 +199,6 @@ extern char *forceWidescreenStr[];
 extern char *forcePollRateStr[];
 extern char *invertCStickStr[];
 extern char *swapCStickStr[];
-#define SRAM_SOUND_MAX 5
 extern char *sramSoundStr[];
 extern char *configAudioBufferStr[];
 extern char *disableMCPGameIDStr[];
