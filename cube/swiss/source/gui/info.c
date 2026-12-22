@@ -208,7 +208,7 @@ uiDrawObj_t * info_draw_page(int page_num) {
 		sprintf(topStr, "%.5G Hz %s", VIDEO_GetRetraceRate(), getVideoModeString(getVideoMode()));
 		DrawAddChild(container, DrawStyledLabel(640/2, 186, topStr, 0.75f, ALIGN_CENTER, defaultColor));
 		DrawAddChild(container, DrawStyledLabel(640/2, 210, (char*)"AUDIO", 0.65f, ALIGN_CENTER, defaultColor));
-		DrawAddChild(container, DrawStyledLabel(640/2, 226, (char*)(swissSettings.sramStereo ? "Stereo" : "Mono"), 0.75f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 226, (char*)(sramSoundStr[swissSettings.sramSound]), 0.75f, ALIGN_CENTER, defaultColor));
 		DrawAddChild(container, DrawStyledLabel(640/2, 250, (char*)"LANGUAGE", 0.65f, ALIGN_CENTER, defaultColor));
 		DrawAddChild(container, DrawStyledLabel(640/2, 266, (char*)(sramLanguageStr[swissSettings.sramLanguage]), 0.75f, ALIGN_CENTER, defaultColor));
 

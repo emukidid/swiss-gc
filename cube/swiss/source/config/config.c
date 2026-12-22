@@ -151,7 +151,7 @@ int config_update_global(bool checkConfigDevice) {
 	fprintf(fp, "SD/IDE-EXI Speed=%iMHz\r\n", 1 << swissSettings.exiSpeed);
 	fprintf(fp, "WIZnet W5500 Speed=%iMHz\r\n", 1 << swissSettings.w5500Speed);
 	fprintf(fp, "System Boot Mode=%s\r\n", swissSettings.sramBoot ? "Production":"Default");
-	fprintf(fp, "System Sound=%s\r\n", swissSettings.sramStereo ? "Stereo":"Mono");
+	fprintf(fp, "System Sound=%s\r\n", sramSoundStr[swissSettings.sramSound]);
 	fprintf(fp, "System Video=%s\r\n", sramVideoStr[swissSettings.sramVideo]);
 	fprintf(fp, "Screen Position=%+hi\r\n", swissSettings.sramHOffset);
 	fprintf(fp, "System Language=%s\r\n", sramLanguageStr[swissSettings.sramLanguage]);
@@ -553,7 +553,12 @@ void config_parse_global(char *configData) {
 					swissSettings.sramBoot = !strcmp("Production", value) ? SYS_BOOT_PRODUCTION : SYS_BOOT_DEVELOPMENT;
 				}
 				else if(!strcmp("System Sound", name)) {
-					swissSettings.sramStereo = !strcmp("Stereo", value) ? SYS_SOUND_STEREO : SYS_SOUND_MONO;
+					for(int i = 0; i < SRAM_SOUND_MAX; i++) {
+						if(!strcmp(sramSoundStr[i], value)) {
+							swissSettings.sramSound = i;
+							break;
+						}
+					}
 				}
 				else if(!strcmp("System Video", name) && swissSettings.aveCompat != AVE_RVL_COMPAT) {
 					for(int i = 0; i < 3; i++) {
@@ -1083,10 +1088,20 @@ int config_init(void (*progress_indicator)(char*, int)) {
 	return res;
 }
 
+static char *sramSoundEnvStr[] = {"MONO", "STEREO", "SURROUND", "DPL2", "DTS"};
 static char *sramLanguageEnvStr[] = {"en_GB", "de_DE", "fr_FR", "es_ES", "it_IT", "nl_NL", "ja_JP", "en_US"};
 
 void config_init_environ() {
 	char *value;
+	value = getenv("AUDIO_SOUND_MODE");
+	if(value != NULL) {
+		for(int i = 0; i < SRAM_SOUND_MAX; i++) {
+			if(!strcmp(sramSoundEnvStr[i], value)) {
+				swissSettings.sramSound = i;
+				break;
+			}
+		}
+	}
 	value = getenv("AVE");
 	if(value == NULL || *value == '\0') {
 		setenv("AVE", aveCompatStr[swissSettings.aveCompat], 1);
@@ -1156,6 +1171,7 @@ void config_init_environ() {
 void config_update_environ() {
 	__env_lock(NULL);
 	
+	setenv("AUDIO_SOUND_MODE", sramSoundEnvStr[swissSettings.sramSound], 1);
 	setenv("AVE", aveCompatStr[swissSettings.aveCompat], 1);
 	sprintf(txtbuffer, "LANG=%s.%s", sramLanguageEnvStr[swissSettings.sramLanguage], nl_langinfo(CODESET));
 	putenv(txtbuffer);
@@ -1197,7 +1213,6 @@ void config_update_environ() {
 	
 	sprintf(txtbuffer, "W5500_SPEED_MHZ=%i", 1 << swissSettings.w5500Speed);
 	putenv(txtbuffer);
-	
 	unsetenv("WIILOAD");
 	
 	__PADDisableRecalibration(swissSettings.disableRecalibration);

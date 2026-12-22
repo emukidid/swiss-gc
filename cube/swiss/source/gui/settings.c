@@ -40,6 +40,7 @@ char *forceWidescreenStr[] = {"No", "3D", "2D+3D"};
 char *forcePollRateStr[] = {"No", "VSync", "1000Hz", "500Hz", "350Hz", "300Hz", "250Hz", "200Hz", "150Hz", "150Hz", "120Hz", "120Hz", "100Hz"};
 char *invertCStickStr[] = {"No", "X", "Y", "X&Y"};
 char *swapCStickStr[] = {"No", "X", "Y", "X&Y"};
+char *sramSoundStr[] = {"Mono", "Stereo", "Dolby Surround", "Dolby Pro Logic II", "DTS Digital Surround"};
 char *configAudioBufferStr[] = {"Off", "Auto", "On"};
 char *disableMCPGameIDStr[] = {"No", "Slot A", "Slot B", "Slot A&B"};
 char *disableVideoPatchesStr[] = {"None", "Game", "All"};
@@ -454,7 +455,7 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 		// TODO settings to a new typedef that ties type etc all together, then draw a "page" of these rather than this at some point.
 		if(option < SET_RT4K_OPTIM) {
 			drawSettingEntryString(page, &page_y_ofs, "System Boot Mode:", swissSettings.sramBoot ? "Production" : "Default", option == SET_SYS_BOOTMODE, true);
-			drawSettingEntryString(page, &page_y_ofs, "System Sound:", swissSettings.sramStereo ? "Stereo" : "Mono", option == SET_SYS_SOUND, true);
+			drawSettingEntryString(page, &page_y_ofs, "System Sound:", sramSoundStr[swissSettings.sramSound], option == SET_SYS_SOUND, true);
 			drawSettingEntryString(page, &page_y_ofs, "System Video:", sramVideoStr[swissSettings.sramVideo], option == SET_SYS_VIDEO, tvEnable);
 			sprintf(sramHOffsetStr, "%+hi", swissSettings.sramHOffset);
 			drawSettingEntryString(page, &page_y_ofs, "Screen Position:", sramHOffsetStr, option == SET_SCREEN_POS, true);
@@ -683,7 +684,14 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 				swissSettings.sramBoot ^= SYS_BOOT_PRODUCTION;
 			break;
 			case SET_SYS_SOUND:
-				swissSettings.sramStereo ^= SYS_SOUND_STEREO;
+				if(in_range(swissSettings.aveCompat, CMPV_DOL_COMPAT, GCVIDEO_COMPAT)) {
+					swissSettings.sramSound += direction;
+					swissSettings.sramSound = (swissSettings.sramSound + SRAM_SOUND_MAX) % SRAM_SOUND_MAX;
+				}
+				else {
+					swissSettings.sramSound += direction;
+					swissSettings.sramSound = (swissSettings.sramSound + 4) % 4;
+				}
 			break;
 			case SET_SYS_VIDEO:
 				if(swissSettings.aveCompat != AVE_RVL_COMPAT) {

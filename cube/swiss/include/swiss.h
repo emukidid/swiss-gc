@@ -132,7 +132,7 @@ typedef struct {
 	int hideUnknownFileTypes;
 	int sram60Hz;
 	int sramProgressive;
-	int sramStereo;
+	int sramSound;
 	int initDVDDriveAtStart;
 	int stopMotor;
 	int configAudioBuffer;
