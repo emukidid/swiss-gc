@@ -692,13 +692,6 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 					swissSettings.sramSound += direction;
 					swissSettings.sramSound = (swissSettings.sramSound + 4) % 4;
 				}
-				if(swissSettings.sramSound == DTS_SOUND) {
-					uiDrawObj_t *msgBox = DrawPublish(DrawMessageBox(D_WARN, "DTS Digital Surround should only be used\nwith compatible sound systems.\nSpeaker and/or hearing damage may occur."));
-					if(!wait_press_AB()) {
-						settings_toggle(page, option, direction, gameConfig);
-					}
-					DrawDispose(msgBox);
-				}
 			break;
 			case SET_SYS_VIDEO:
 				if(swissSettings.aveCompat != AVE_RVL_COMPAT) {
@@ -791,7 +784,7 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 						break;
 					}
 					uiDrawObj_t *msgBox = DrawPublish(DrawMessageBox(D_INFO, txtbuffer));
-					wait_press_A();
+					if(!wait_press_AB()) swissSettings.rt4kOptim ^= 1;
 					DrawDispose(msgBox);
 				}
 			break;
@@ -1032,14 +1025,14 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 			break;
 			case SET_PAUSE_AVOUTPUT:
 				if(devices[DEVICE_CUR] == NULL || (devices[DEVICE_CUR]->features & FEAT_HYPERVISOR))
-					swissSettings.pauseAVOutput ^=1;
+					swissSettings.pauseAVOutput ^= 1;
 			break;
 			case SET_ALL_CHEATS:
-				swissSettings.autoCheats ^=1;
+				swissSettings.autoCheats ^= 1;
 			break;
 			case SET_WIIRDDBG:
 				if(devices[DEVICE_CUR] != &__device_usbgecko && deviceHandler_getDeviceAvailable(&__device_usbgecko))
-					swissSettings.wiirdDebug ^=1;
+					swissSettings.wiirdDebug ^= 1;
 			break;
 			case SET_GLOBAL_DEFAULTS:
 				if(direction == 0) {
@@ -1214,7 +1207,7 @@ void settings_toggle(int page, int option, int direction, ConfigEntry *gameConfi
 		if ((option == SET_DEFAULT_AUDIO_STREAM && swissSettings.emulateAudioStream > 1) ||
 			(option == SET_DEFAULT_EMULATE_ETHERNET && swissSettings.emulateEthernet)) {
 			uiDrawObj_t *msgBox = DrawPublish(DrawMessageBox(D_WARN, "Turning this on globally may cause certain\ngames to crash from resource exhaustion."));
-			wait_press_A();
+			if(!wait_press_AB()) settings_toggle(page, option, -direction, gameConfig);
 			DrawDispose(msgBox);
 		}
 	}
@@ -1413,6 +1406,11 @@ int show_settings(int page, int option, ConfigEntry *config) {
 		if((btns & BUTTON_A)) {
 			// Generic Save/Cancel/Back/Next button actions
 			if(option == settings_count_pp[page]-1) {
+				if(tempSettings.sramSound != swissSettings.sramSound && swissSettings.sramSound == DTS_SOUND) {
+					uiDrawObj_t *msgBox = DrawPublish(DrawMessageBox(D_WARN, "DTS Digital Surround should only be used\nwith compatible sound systems.\nSpeaker and/or hearing damage may occur."));
+					if(!wait_press_AB()) swissSettings.sramSound = tempSettings.sramSound;
+					DrawDispose(msgBox);
+				}
 				uiDrawObj_t *msgBox = DrawPublish(DrawProgressBar(true, 0, "Saving changes\205"));
 				// Save settings to SRAM
 				swissSettings.sram60Hz = getTVFormat() == VI_EURGB60;
