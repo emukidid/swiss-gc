@@ -328,20 +328,20 @@ uiDrawObj_t * info_draw_page(int page_num) {
 		DrawAddChild(container, DrawStyledLabel(640/2, 378, "Visit us on IRC at EFnet/#gc-forever", 0.75f, ALIGN_CENTER, defaultColor));
 	}
 	else if(page_num == 4) {
-		DrawAddChild(container, DrawLabel(30, 67, "Greetings (5/5):"));
-		DrawAddChild(container, DrawStyledLabel(640/2, 90, "Current patreon supporters", 0.75f, ALIGN_CENTER, defaultColor));
-		DrawAddChild(container, DrawStyledLabel(640/2, 114, "Borg Number One (a.k.a. Steven Weiser), Roman Antonacci, 8BitMods,", 0.60f, ALIGN_CENTER, defaultColor));
-		DrawAddChild(container, DrawStyledLabel(640/2, 134, "CastleMania Ryan, Dan Kunz, Fernando Avelino, HakanaiSeishin, Haymose,", 0.60f, ALIGN_CENTER, defaultColor));
-		DrawAddChild(container, DrawStyledLabel(640/2, 154, "Alex Mitchell, badsector, Jeffrey Pierce, Jon Moon, kevin,", 0.60f, ALIGN_CENTER, defaultColor));
-		DrawAddChild(container, DrawStyledLabel(640/2, 174, "Kory, Marlon, silversteel, William Fowler", 0.60f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawLabel(30, 67, "Supporters / Thanks (5/5):"));
+		DrawAddChild(container, DrawStyledLabel(640/2, 114, "Current patreon supporters", 0.75f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 134, "Borg Number One (a.k.a. Steven Weiser), Roman Antonacci, 8BitMods,", 0.60f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 154, "badsector, silversteel, Fernando Draghi, ifrit05,", 0.60f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 174, "Alex Mitchell, Brice Campbell, Kory, Marlon", 0.60f, ALIGN_CENTER, defaultColor));
 
 		DrawAddChild(container, DrawStyledLabel(640/2, 210, "Historical Patreon supporters", 0.75f, ALIGN_CENTER, defaultColor));
-		DrawAddChild(container, DrawStyledLabel(640/2, 234, "meneerbeer, SubElement, KirovAir, Cristofer Cruz,", 0.60f, ALIGN_CENTER, defaultColor));
-		DrawAddChild(container, DrawStyledLabel(640/2, 254, "RamblingOkie, Lindh0lm154, finnyguy, CtPG", 0.60f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 234, "meneerbeer, SubElement, KirovAir, Cristofer Cruz, kevin,", 0.60f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 254, "RamblingOkie, Lindh0lm154, finnyguy, CtPG, CastleMania Ryan", 0.60f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 274, "Dan Kunz, HakanaiSeishin, Haymose, William Fowler, Jeffrey Pierce, Jon Moon", 0.60f, ALIGN_CENTER, defaultColor));
 
-		DrawAddChild(container, DrawStyledLabel(640/2, 290, "Extra Greetz: FIX94, megalomaniac, sepp256, novenary", 0.60f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 310, "Extra Greetz: FIX94, megalomaniac, sepp256, novenary, webhdx", 0.60f, ALIGN_CENTER, defaultColor));
 		
-		DrawAddChild(container, DrawStyledLabel(640/2, 330, "...and a big thanks to YOU, for using Swiss!", 0.75f, ALIGN_CENTER, defaultColor));
+		DrawAddChild(container, DrawStyledLabel(640/2, 350, "...and a big thanks to YOU, for using Swiss!", 0.75f, ALIGN_CENTER, defaultColor));
 	}
 	if(page_num != 4) {
 		DrawAddChild(container, DrawLabel(530, 410, "\233"));
