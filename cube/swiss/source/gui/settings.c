@@ -509,8 +509,8 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 	else if(page_num == PAGE_NETWORK) {
 		int settings_per_page = 10;
 		int scrollBarHeight = 90+(settings_per_page*20);
-		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_3_BACK);
-		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_3_BACK-1)),scrollBarTabHeight));
+		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_4_BACK);
+		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_4_BACK-1)),scrollBarTabHeight));
 		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Network Settings (4/7):"));
 		bool netEnable = net_initialized || bba_exists(LOC_ANY);
 		// TODO settings to a new typedef that ties type etc all together, then draw a "page" of these rather than this at some point.
@@ -560,8 +560,8 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 	else if(page_num == PAGE_GAME_DEFAULTS) {
 		int settings_per_page = 10;
 		int scrollBarHeight = 90+(settings_per_page*20);
-		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_5_BACK);
-		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_5_BACK-1)),scrollBarTabHeight));
+		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_6_BACK);
+		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_6_BACK-1)),scrollBarTabHeight));
 		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Default Game Settings (6/7):"));
 		bool enabledVideoPatches = swissSettings.disableVideoPatches < 2;
 		bool emulatedAudioStream = devices[DEVICE_CUR] == NULL || (devices[DEVICE_CUR]->emulable & EMU_AUDIO_STREAMING);
@@ -600,8 +600,8 @@ uiDrawObj_t* settings_draw_page(int page_num, int option, ConfigEntry *gameConfi
 	else if(page_num == PAGE_GAME) {
 		int settings_per_page = 10;
 		int scrollBarHeight = 90+(settings_per_page*20);
-		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_6_BACK);
-		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_6_BACK-1)),scrollBarTabHeight));
+		int scrollBarTabHeight = (int)((float)scrollBarHeight/(float)SET_PAGE_7_BACK);
+		DrawAddChild(page, DrawVertScrollBar(getVideoMode()->fbWidth-45, 110, 25, scrollBarHeight, (float)((float)option/(float)(SET_PAGE_7_BACK-1)),scrollBarTabHeight));
 		DrawAddChild(page, DrawLabel(page_x_ofs_key, 77, "Current Game Settings (7/7):"));
 		bool enabledGamePatches = gameConfig != NULL && !gameConfig->forceCleanBoot;
 		if(enabledGamePatches) {
