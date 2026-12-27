@@ -33,6 +33,7 @@
 #include "fifo.h"
 #include "frag.h"
 #include "interrupt.h"
+#include "mmce/mmce.h"
 #include "PowerPC.h"
 
 static struct {
@@ -388,6 +389,9 @@ static void exi_write(unsigned index, uint32_t value)
 				exi.reg[chan].cpr = (value & 0b10011111110101) | (exi.reg[chan].cpr & 0b11100000001010);
 
 			dev2 = (exi.reg[chan].cpr >> 7) & 0b111;
+			#ifdef MMCE
+			mmce_sniff_select(chan, ~dev & dev2);
+			#endif
 
 			if (chan == EXI_CHANNEL_2)
 				mask |= 0b00000000000011;
@@ -437,6 +441,9 @@ static void exi_write(unsigned index, uint32_t value)
 						exi_complete_transfer(chan);
 					}
 				} else {
+					#ifdef MMCE
+					mmce_sniff_transfer(chan, exi.reg[chan].data);
+					#endif
 					EXI[chan][1] = exi.reg[chan].mar;
 					EXI[chan][2] = exi.reg[chan].length;
 					EXI[chan][4] = exi.reg[chan].data;
@@ -488,6 +495,9 @@ static void exi_write(unsigned index, uint32_t value)
 	switch (index % 5) {
 		case 0:
 			dev2 = (value >> 7) & 0b111;
+			#ifdef MMCE
+			mmce_sniff_select(chan, ~dev & dev2);
+			#endif
 
 			if (~dev & dev2) {
 				if (chan == *VAR_EXI_CPR >> 6) {
@@ -507,6 +517,13 @@ static void exi_write(unsigned index, uint32_t value)
 
 			EXI[chan][0] = (value & ~mask) | (EXI[chan][0] & mask2);
 			break;
+		#ifdef MMCE
+		case 3:
+			if (value & 0b000001)
+				mmce_sniff_transfer(chan, EXI[chan][4]);
+			(*EXI)[index] = value;
+			break;
+		#endif
 		default:
 			(*EXI)[index] = value;
 	}

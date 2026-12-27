@@ -494,6 +494,43 @@ int install_code(int final)
 		}
 		print_debug("Installing Patch for FlippyDrive\n");
 	}
+	// MMCE
+	else if(devices[DEVICE_CUR] == &__device_mcp_a || devices[DEVICE_CUR] == &__device_mcp_b) {
+		switch (devices[DEVICE_CUR]->emulated()) {
+			case EMU_READ | EMU_BUS_ARBITER:
+			case EMU_READ | EMU_READ_SPEED | EMU_BUS_ARBITER:
+				patch     = mmce_bin;
+				patchSize = mmce_bin_size;
+				break;
+			case EMU_READ | EMU_AUDIO_STREAMING | EMU_BUS_ARBITER:
+				patch     = mmce_dtk_bin;
+				patchSize = mmce_dtk_bin_size;
+				break;
+			case EMU_READ | EMU_MEMCARD | EMU_BUS_ARBITER:
+				patch     = mmce_card_bin;
+				patchSize = mmce_card_bin_size;
+				break;
+			case EMU_READ | EMU_ETHERNET | EMU_BUS_ARBITER | EMU_NO_PAUSING:
+				if (!strcmp(bba_device_str, "ENC28J60")) {
+					patch     = mmce_enc28j60_eth_bin;
+					patchSize = mmce_enc28j60_eth_bin_size;
+				} else if (!strcmp(bba_device_str, "WIZnet W5500")) {
+					patch     = mmce_w5500_eth_bin;
+					patchSize = mmce_w5500_eth_bin_size;
+				} else if (!strcmp(bba_device_str, "WIZnet W6100")) {
+					patch     = mmce_w6100_eth_bin;
+					patchSize = mmce_w6100_eth_bin_size;
+				} else if (!strcmp(bba_device_str, "WIZnet W6300")) {
+					patch     = mmce_w6300_eth_bin;
+					patchSize = mmce_w6300_eth_bin_size;
+				} else
+					return ENODEV;
+				break;
+			default:
+				return ENOSYS;
+		}
+		print_debug("Installing Patch for MMCE\n");
+	}
 	print_debug("Space for patch remaining: %i\n", top_addr - LO_RESERVE);
 	print_debug("Space taken by vars/video patches: %i\n", HI_RESERVE - top_addr);
 	if (top_addr < LO_RESERVE + patchSize ||
@@ -1462,6 +1499,8 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 		{  236,  71, 12, 28,  22,  21, NULL, 0, "EXIGetID" },
 		{ 1087, 280, 44, 83, 140, 139, NULL, 0, "EXIGetID" }	// SN Systems ProDG
 	};
+	FuncPattern __CARDMountCallbackSig = 
+		{ 66, 17, 8, 5, 14, 5, NULL, 0, "__CARDMountCallback" };
 	FuncPattern __DVDInterruptHandlerSigs[10] = {
 		{ 157, 49, 21,  9, 18, 12, NULL, 0, "__DVDInterruptHandlerD" },
 		{ 161, 50, 22,  8, 18, 12, NULL, 0, "__DVDInterruptHandlerD" },
@@ -4081,6 +4120,14 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 			}
 		}
 		
+		if (compare_pattern(&fp, &__CARDMountCallbackSig)) {
+			if (data[i + 30] == 0x7F83E378 &&
+				data[i + 39] == 0x7F83E378 &&
+				branchResolve(data, dataType, i + 31) != 0 &&
+				branchResolve(data, dataType, i + 31) == branchResolve(data, dataType, i + 40))
+				__CARDMountCallbackSig.offsetFoundAt = i;
+		}
+		
 		for (j = 0; j < countof(__DVDInterruptHandlerSigs); j++) {
 			if (compare_pattern(&fp, &__DVDInterruptHandlerSigs[j])) {
 				switch (j) {
@@ -6433,6 +6480,20 @@ int Patch_Hypervisor(u32 *data, u32 length, int dataType)
 						data[i + 24] = 0x8003002C;	// lwz		r0, 44 (r3)
 						data[i + 25] = 0x7C00E040;	// cmplw	r0, r28
 						break;
+				}
+				if ((k = __CARDMountCallbackSig.offsetFoundAt)) {
+					u32 *__CARDMountCallback = Calc_ProperAddress(data, dataType, k * sizeof(u32));
+					
+					// Early SDKs wait for the lock without taking it.
+					if (__CARDMountCallback) {
+						data[k + 40] = 0x38800000;	// li		r4, 0
+						data[k + 41] = 0x38A00000;	// li		r5, 0
+						data[k + 42] = branchAndLink(EXILock, __CARDMountCallback + 42);
+						data[k + 43] = branch(__CARDMountCallback + 30, __CARDMountCallback + 43);
+						
+						print_debug("Found:[%s] @ %08X\n", __CARDMountCallbackSig.Name, __CARDMountCallback);
+						patched++;
+					}
 				}
 			}
 			if ((k = SystemCallVectorSig.offsetFoundAt))

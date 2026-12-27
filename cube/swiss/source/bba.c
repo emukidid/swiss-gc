@@ -90,6 +90,8 @@ static void *net_thread_func(void *arg)
 			__device_sd_b.emulable |= EMU_ETHERNET;
 			__device_ata_a.emulable |= EMU_ETHERNET;
 			__device_ata_b.emulable |= EMU_ETHERNET;
+			__device_mcp_a.emulable |= EMU_ETHERNET;
+			__device_mcp_b.emulable |= EMU_ETHERNET;
 		}
 	}
 
